@@ -1,18 +1,28 @@
+import math
+
 from google import genai
 from google.genai import types
 
 from destekbot.llm.base import ChatResult, LLMProvider, Message, Usage
 
+FULL_DIM = 3072  # gemini-embedding-001'in doğal boyutu
+
+
+def _normalize(vec: list[float]) -> list[float]:
+    norm = math.sqrt(sum(x * x for x in vec)) or 1.0
+    return [x / norm for x in vec]
+
 
 class GeminiProvider(LLMProvider):
     name = "gemini"
 
-    def __init__(self, api_key: str, chat_model: str, embed_model: str):
+    def __init__(self, api_key: str, chat_model: str, embed_model: str, embed_dim: int = 1536):
         if not api_key:
             raise ValueError("GEMINI_API_KEY boş. .env dosyasına anahtarı ekle.")
         self._client = genai.Client(api_key=api_key)
         self._chat_model = chat_model
-        self._embed_model = embed_model
+        self.embed_model = embed_model
+        self.embed_dim = embed_dim
 
     def chat(self, messages: list[Message], *, temperature: float = 0.0) -> ChatResult:
         # Gemini'de system mesajı ayrı alandır; user/assistant ise "user"/"model" rolleridir.
@@ -39,8 +49,14 @@ class GeminiProvider(LLMProvider):
         )
         return ChatResult(text=resp.text or "", usage=usage, model=self._chat_model)
 
-    def embed(self, texts: list[str]) -> list[list[float]]:
-        if not texts:
-            return []
-        resp = self._client.models.embed_content(model=self._embed_model, contents=texts)
-        return [list(e.values) for e in resp.embeddings]
+    def _embed_batch(self, texts: list[str]) -> list[list[float]]:
+        resp = self._client.models.embed_content(
+            model=self.embed_model,
+            contents=texts,
+            config=types.EmbedContentConfig(output_dimensionality=self.embed_dim),
+        )
+        vectors = [list(e.values) for e in resp.embeddings]
+        # Kısaltılmış vektörler birim uzunlukta gelmez; kosinüs araması için normalize ederiz.
+        if self.embed_dim != FULL_DIM:
+            vectors = [_normalize(v) for v in vectors]
+        return vectors

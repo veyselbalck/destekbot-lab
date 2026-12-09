@@ -7,3 +7,9 @@ __pycache__/
 *.egg-info/
 data/pgdata/
 ~$*
+# Kişisel çalışma notları ve Claude oturum talimatları: GitHub'a gitmez, yerelde kalır
+# (README görselleri docs/img/ altında gider)
+CLAUDE.md
+jira.md
+calisma-defteri.html
+docs/gorseller.md

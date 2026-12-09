@@ -58,6 +58,7 @@ Proje ilerlerken **gerçekten yaşanan** sorunları buraya yaz: belirti → kök
 
 - **AI-1, yanlış Python:** `ModuleNotFoundError: No module named 'destekbot'` → VS Code "çalıştır" düğmesi sistemdeki genel Python'u kullandı, paketler `D:\venvs\destekbot` venv'indeydi → venv'in python'u elle çağrıldı → önlem: VS Code'da interpreter olarak venv seçilir.
 - **AI-1, Gemini kredisi:** `402 RESOURCE_EXHAUSTED, prepayment credits are depleted` → Google projesinin ön ödeme bakiyesi bitmişti, kodda hata yoktu → AI Studio'da faturalama düzeltildi → önlem: LLM çağrısı hatalarında önce HTTP kodu okunur (402 = para, 404 = model, 401 = anahtar).
+- **AI-2, Word kilit dosyası git'e girecekti:** `git status`'ta `data/documents/~$-yillik-izin-yonetmeligi.docx` göründü → DOCX'i Word'de açınca Word geçici bir kilit dosyası (`~$...`) bırakır, `git add .` onu da topladı → `git rm --cached` ile çıkarıldı → önlem: `.gitignore`'a `~$*` eklendi; `git add .` sonrası her zaman `git status` okunur.
 - **AI-1, emekli model:** `404 NOT_FOUND, gemini-2.5-flash is no longer available to new users` → model adı eskimişti → varsayılan `gemini-3.5-flash-lite` yapıldı → önlem: model adları kodda sabit değil, `.env`'den gelir; model değişimi kod değişikliği gerektirmez.
 
 ## Çalışma kuralları
@@ -74,4 +75,6 @@ Proje ilerlerken **gerçekten yaşanan** sorunları buraya yaz: belirti → kök
 ## İlerleme
 - 2026-12-09: Klasör, plan ve `jira.md` hazır (career-ops oturumunda açıldı). Henüz kurulum yok. Sıradaki: madde 1.
 - 2026-12-09: **AI-1 kodu bitti**, duman testi gerçek Gemini ile geçti (sohbet + embedding). Venv `D:\venvs\destekbot`'te. PR review edildi ve `main`'e merge edildi (review notları AI-15/16/17 oldu). Ölçülen: Gemini embedding vektör boyutu **3072** (AI-3'te pgvector sütun boyutu buna göre). Sıradaki: AI-2.
+- 2026-12-09: **AI-2 kodu bitti**: 10 hayalî belge (PDF/DOCX/MD, e-ticaret ve dış ticaret dahil), tek kaynaktan üreten betik, 10 test geçti. PR review bekliyor. Sıradaki: AI-3 (yükleme hattı, pgvector).
+  - **Mülakat cümlesi (AI-2):** "Belge setini kaynak Markdown'dan betikle PDF/DOCX/MD olarak ürettim; her belgenin meta verisinde kimin görebileceği yazılı, ve değerlendirme için kasıtlı çelişkiler (eski/yeni sürüm) koydum."
   - **Mülakat cümlesi (AI-1):** "LLM'i bir arayüzün arkasına koydum; Gemini, OpenAI ve Azure OpenAI tek ayarla (`LLM_PROVIDER`) değişiyor, model adları koda gömülü değil. Gemini bir modeli emekli ettiğinde kod değil sadece ayar değişti."

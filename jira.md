@@ -6,7 +6,7 @@ Durumlar: Backlog → Yapılıyor → Code Review → Bitti
 | Kayıt | Epic | Başlık | Durum |
 |---|---|---|---|
 | AI-1 | Temel | Repo, iskelet, LLM sağlayıcı katmanı (Gemini / OpenAI değiştirilebilir) | Bitti |
-| AI-2 | Bilgi tabanı | Kurumsal belge seti: İK, BT, satın alma (8–10 belge, PDF+DOCX+MD) | Backlog |
+| AI-2 | Bilgi tabanı | Kurumsal belge seti: İK, BT, satın alma (8–10 belge, PDF+DOCX+MD) | Code Review |
 | AI-3 | Bilgi tabanı | Yükleme hattı: parçalama, embedding, pgvector, tekrar çalıştırmaya dayanıklı | Backlog |
 | AI-4 | RAG | Soru-cevap API'si, kaynak gösterimi, "bilmiyorum" davranışı | Backlog |
 | AI-5 | Kalite | Değerlendirme seti (30 soru) + LLM-as-judge + ilk ölçüm | Backlog |
@@ -48,4 +48,6 @@ _Buraya, proje ilerlerken İK / BT / Bilgi Güvenliği'nden gelen yeni istekler 
 |---|---|---|---|
 | AI-15 | AI-1 code review | LLM çağrılarına zaman aşımı (timeout) ve yeniden deneme (retry). AI-4'ten önce yapılmalı. | Backlog |
 | AI-16 | AI-1 code review | Sağlayıcıya özgü hataları ortak `LLMError`'a çevir (kredi bitti / model yok / anahtar hatalı ayırt edilebilsin). | Backlog |
+| AI-18 | AI-2 code review | Belge rollerini (`access`) bilinen rol listesine karşı doğrula. Yazım hatası belgeyi kimseye görünmez yapar. AI-7'den önce. | Backlog |
+| AI-19 | AI-2 code review | `build_docs.py` PDF yazı tipi Windows yoluna bağlı (Arial). Linux/CI/Docker'da çalışması için yazı tipi ayarı. AI-11'den önce. | Backlog |
 | AI-17 | AI-1 code review | `embed` toplu istekleri parçalara böl (sağlayıcı limiti). AI-3'te gerekecek. | Backlog |

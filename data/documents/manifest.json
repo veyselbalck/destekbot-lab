@@ -1,0 +1,126 @@
+[
+  {
+    "id": "ik-izin",
+    "title": "Yıllık İzin Yönetmeliği",
+    "department": "İK",
+    "access": [
+      "herkes"
+    ],
+    "format": "docx",
+    "version": "2.0",
+    "date": "2025-09-01",
+    "file": "01-yillik-izin-yonetmeligi.docx"
+  },
+  {
+    "id": "ik-uzaktan",
+    "title": "Uzaktan Çalışma Politikası",
+    "department": "İK",
+    "access": [
+      "herkes"
+    ],
+    "format": "md",
+    "version": "1.3",
+    "date": "2025-11-15",
+    "file": "02-uzaktan-calisma-politikasi.md"
+  },
+  {
+    "id": "ik-maas",
+    "title": "Maaş ve Yan Haklar Yönetmeliği",
+    "department": "İK",
+    "access": [
+      "ik"
+    ],
+    "format": "pdf",
+    "version": "4.1",
+    "date": "2026-01-10",
+    "file": "03-maas-ve-yan-haklar.pdf"
+  },
+  {
+    "id": "bt-laptop",
+    "title": "Laptop Talep ve Arıza Prosedürü",
+    "department": "BT",
+    "access": [
+      "herkes"
+    ],
+    "format": "md",
+    "version": "2.1",
+    "date": "2026-01-20",
+    "file": "04-laptop-talep-ve-ariza.md"
+  },
+  {
+    "id": "bt-vpn",
+    "title": "VPN ve Şifre Politikası",
+    "department": "BT",
+    "access": [
+      "herkes"
+    ],
+    "format": "pdf",
+    "version": "1.4",
+    "date": "2024-06-03",
+    "file": "05-vpn-ve-sifre-politikasi.pdf"
+  },
+  {
+    "id": "sa-limitler",
+    "title": "Satın Alma Yetki Limitleri",
+    "department": "Satın Alma",
+    "access": [
+      "herkes"
+    ],
+    "format": "pdf",
+    "version": "3.0",
+    "date": "2025-07-01",
+    "file": "06-satin-alma-yetki-limitleri.pdf"
+  },
+  {
+    "id": "et-pazaryeri",
+    "title": "Pazaryeri Satış ve İade Prosedürü",
+    "department": "E-ticaret",
+    "access": [
+      "e-ticaret",
+      "musteri-hizmetleri"
+    ],
+    "format": "docx",
+    "version": "1.2",
+    "date": "2024-02-12",
+    "file": "07-pazaryeri-satis-ve-iade.docx"
+  },
+  {
+    "id": "et-siparis",
+    "title": "Sipariş, Kargo ve İade Süreci (Kendi Mağaza Sitesi)",
+    "department": "E-ticaret",
+    "access": [
+      "e-ticaret",
+      "musteri-hizmetleri"
+    ],
+    "format": "md",
+    "version": "3.0",
+    "date": "2026-03-02",
+    "file": "08-siparis-kargo-iade.md"
+  },
+  {
+    "id": "dt-ihracat",
+    "title": "İhracat Sevkiyat ve Gümrük Prosedürü",
+    "department": "Dış Ticaret",
+    "access": [
+      "dis-ticaret",
+      "yonetim"
+    ],
+    "format": "pdf",
+    "version": "2.2",
+    "date": "2025-10-20",
+    "file": "09-ihracat-sevkiyat-ve-gumruk.pdf"
+  },
+  {
+    "id": "dt-ithalat",
+    "title": "İthalat ve Hammadde Alımı Prosedürü",
+    "department": "Dış Ticaret",
+    "access": [
+      "dis-ticaret",
+      "satin-alma"
+    ],
+    "format": "docx",
+    "version": "1.5",
+    "date": "2025-08-18",
+    "file": "10-ithalat-ve-hammadde-alimi.docx"
+  }
+]

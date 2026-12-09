@@ -5,7 +5,7 @@ Durumlar: Backlog → Yapılıyor → Code Review → Bitti
 
 | Kayıt | Epic | Başlık | Durum |
 |---|---|---|---|
-| AI-1 | Temel | Repo, iskelet, LLM sağlayıcı katmanı (Gemini / OpenAI değiştirilebilir) | Code Review |
+| AI-1 | Temel | Repo, iskelet, LLM sağlayıcı katmanı (Gemini / OpenAI değiştirilebilir) | Bitti |
 | AI-2 | Bilgi tabanı | Kurumsal belge seti: İK, BT, satın alma (8–10 belge, PDF+DOCX+MD) | Backlog |
 | AI-3 | Bilgi tabanı | Yükleme hattı: parçalama, embedding, pgvector, tekrar çalıştırmaya dayanıklı | Backlog |
 | AI-4 | RAG | Soru-cevap API'si, kaynak gösterimi, "bilmiyorum" davranışı | Backlog |

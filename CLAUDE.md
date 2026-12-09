@@ -73,5 +73,5 @@ Proje ilerlerken **gerçekten yaşanan** sorunları buraya yaz: belirti → kök
 
 ## İlerleme
 - 2026-12-09: Klasör, plan ve `jira.md` hazır (career-ops oturumunda açıldı). Henüz kurulum yok. Sıradaki: madde 1.
-- 2026-12-09: **AI-1 kodu bitti**, duman testi gerçek Gemini ile geçti (sohbet + embedding). Venv `D:\venvs\destekbot`'te. Git/PR adımı bekliyor. Ölçülen: Gemini embedding vektör boyutu **3072** (AI-3'te pgvector sütun boyutu buna göre). Sıradaki: AI-2.
+- 2026-12-09: **AI-1 kodu bitti**, duman testi gerçek Gemini ile geçti (sohbet + embedding). Venv `D:\venvs\destekbot`'te. PR review edildi ve `main`'e merge edildi (review notları AI-15/16/17 oldu). Ölçülen: Gemini embedding vektör boyutu **3072** (AI-3'te pgvector sütun boyutu buna göre). Sıradaki: AI-2.
   - **Mülakat cümlesi (AI-1):** "LLM'i bir arayüzün arkasına koydum; Gemini, OpenAI ve Azure OpenAI tek ayarla (`LLM_PROVIDER`) değişiyor, model adları koda gömülü değil. Gemini bir modeli emekli ettiğinde kod değil sadece ayar değişti."

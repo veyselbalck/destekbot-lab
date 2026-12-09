@@ -10,6 +10,11 @@ class Settings(BaseSettings):
 
     llm_provider: Literal["gemini", "openai", "azure"] = "gemini"
 
+    # Embedding boyutu: pgvector HNSW indeksi en fazla 2000 boyut destekler, bu yüzden 1536.
+    embed_dim: int = 1536
+    # Yerel geliştirme veritabanı (docker-compose.yml). Üretimde ortam değişkeniyle ezilir.
+    database_url: str = "postgresql://destekbot:destekbot_dev@localhost:5433/destekbot"
+
     gemini_api_key: str = ""
     gemini_chat_model: str = "gemini-3.5-flash-lite"
     gemini_embed_model: str = "gemini-embedding-001"

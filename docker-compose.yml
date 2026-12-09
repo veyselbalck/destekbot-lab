@@ -1,0 +1,23 @@
+# Yerel geliştirme veritabanı: Postgres 16 + pgvector eklentisi.
+# Başlat: docker compose up -d   Durdur: docker compose down   (veri "pgdata" biriminde kalır)
+# Şifre yalnızca yerel geliştirme içindir; 127.0.0.1'e bağlı, dışarıdan erişilemez.
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: destekbot-db
+    environment:
+      POSTGRES_USER: destekbot
+      POSTGRES_PASSWORD: destekbot_dev
+      POSTGRES_DB: destekbot
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U destekbot -d destekbot"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:

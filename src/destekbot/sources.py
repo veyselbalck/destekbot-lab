@@ -23,7 +23,7 @@ class SourceDoc:
 
 def parse_source(path: Path) -> SourceDoc:
     text = path.read_text(encoding="utf-8").replace("\r\n", "\n")
-    m = re.match(r"---\n(.*?)\n---\n(.*)", text, re.S)
+    m = re.match(r"---\n(.*?)\n---\n(.*)", text, re.DOTALL)
     if not m:
         raise ValueError(f"{path.name}: başında '---' meta veri bloğu yok")
     meta: dict[str, str] = {}

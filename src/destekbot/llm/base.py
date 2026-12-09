@@ -32,11 +32,21 @@ class ChatResult:
 
 class LLMProvider(ABC):
     name: str
+    embed_model: str
+    embed_dim: int
+    embed_batch_size: int = 50  # sağlayıcılar tek istekte sınırlı sayıda metin kabul eder
 
     @abstractmethod
     def chat(self, messages: list[Message], *, temperature: float = 0.0) -> ChatResult:
         """Mesajları gönder, cevabı ve token kullanımını döndür."""
 
     @abstractmethod
+    def _embed_batch(self, texts: list[str]) -> list[list[float]]:
+        """Tek bir toplu istek: en fazla embed_batch_size metin."""
+
     def embed(self, texts: list[str]) -> list[list[float]]:
-        """Her metin için bir vektör (embedding) döndür. Sıra korunur."""
+        """Her metin için bir vektör döndür. Sıra korunur; büyük listeler parçalara bölünür."""
+        vectors: list[list[float]] = []
+        for i in range(0, len(texts), self.embed_batch_size):
+            vectors.extend(self._embed_batch(texts[i : i + self.embed_batch_size]))
+        return vectors

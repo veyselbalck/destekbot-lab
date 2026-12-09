@@ -5,7 +5,7 @@ Durumlar: Backlog → Yapılıyor → Code Review → Bitti
 
 | Kayıt | Epic | Başlık | Durum |
 |---|---|---|---|
-| AI-1 | Temel | Repo, iskelet, LLM sağlayıcı katmanı (Gemini / OpenAI değiştirilebilir) | Backlog |
+| AI-1 | Temel | Repo, iskelet, LLM sağlayıcı katmanı (Gemini / OpenAI değiştirilebilir) | Code Review |
 | AI-2 | Bilgi tabanı | Kurumsal belge seti: İK, BT, satın alma (8–10 belge, PDF+DOCX+MD) | Backlog |
 | AI-3 | Bilgi tabanı | Yükleme hattı: parçalama, embedding, pgvector, tekrar çalıştırmaya dayanıklı | Backlog |
 | AI-4 | RAG | Soru-cevap API'si, kaynak gösterimi, "bilmiyorum" davranışı | Backlog |
@@ -43,3 +43,9 @@ Durumlar: Backlog → Yapılıyor → Code Review → Bitti
 
 ## Değişiklik talepleri (proje sırasında paydaşlardan gelir)
 _Buraya, proje ilerlerken İK / BT / Bilgi Güvenliği'nden gelen yeni istekler ve sorun kayıtları eklenir (AI-15, AI-16...)._
+
+| Kayıt | Kaynak | Başlık | Durum |
+|---|---|---|---|
+| AI-15 | AI-1 code review | LLM çağrılarına zaman aşımı (timeout) ve yeniden deneme (retry). AI-4'ten önce yapılmalı. | Backlog |
+| AI-16 | AI-1 code review | Sağlayıcıya özgü hataları ortak `LLMError`'a çevir (kredi bitti / model yok / anahtar hatalı ayırt edilebilsin). | Backlog |
+| AI-17 | AI-1 code review | `embed` toplu istekleri parçalara böl (sağlayıcı limiti). AI-3'te gerekecek. | Backlog |

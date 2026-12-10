@@ -14,8 +14,11 @@ class FakeLLM(LLMProvider):
         self.embed_batch_size = batch_size
         self.batch_sizes: list[int] = []  # her toplu isteğin boyutu
 
-    def chat(self, messages: list[Message], *, temperature: float = 0.0) -> ChatResult:
+    def _chat(self, messages: list[Message], temperature: float) -> ChatResult:
         return ChatResult(text="", usage=Usage(), model="fake")
+
+    def _translate(self, exc: Exception):
+        return None
 
     def _embed_batch(self, texts: list[str]) -> list[list[float]]:
         self.batch_sizes.append(len(texts))

@@ -4,9 +4,17 @@ Uygulamanın geri kalanı (RAG, ajan, değerlendirme) yalnızca bu arayüzü bil
 Gemini ↔ OpenAI ↔ Azure değişimi tek ayardır (LLM_PROVIDER), kod değişmez.
 """
 
+import logging
+import time
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, TypeVar
+
+from destekbot.llm.errors import LLMError
+
+log = logging.getLogger(__name__)
+T = TypeVar("T")
 
 
 @dataclass(frozen=True)
@@ -35,10 +43,45 @@ class LLMProvider(ABC):
     embed_model: str
     embed_dim: int
     embed_batch_size: int = 50  # sağlayıcılar tek istekte sınırlı sayıda metin kabul eder
+    max_retries: int = 2  # ilk denemeden sonra en fazla kaç kez tekrar
+    retry_base_delay: float = 1.0  # saniye; her denemede ikiye katlanır (1s, 2s, ...)
 
     @abstractmethod
+    def _chat(self, messages: list[Message], temperature: float) -> ChatResult:
+        """Sağlayıcıya tek bir sohbet isteği. Hata çevirme/yeniden deneme burada değil."""
+
+    @abstractmethod
+    def _translate(self, exc: Exception) -> LLMError | None:
+        """Sağlayıcının kendi hatasını ortak LLMError'a çevir; tanımıyorsan None döndür."""
+
+    def _sleep(self, seconds: float) -> None:  # testlerde ezilir, gerçek bekleme olmasın
+        time.sleep(seconds)
+
+    def _call(self, fn: Callable[[], T]) -> T:
+        """İsteği çalıştırır: hatayı ortak türe çevirir, geçici hatada bekleyip tekrar dener."""
+        attempt = 0
+        while True:
+            try:
+                return fn()
+            except LLMError:
+                raise
+            except Exception as exc:
+                err = self._translate(exc)
+                if err is None:
+                    raise  # tanımadığımız hata: programlama hatası olabilir, gizleme
+                if not err.retryable or attempt >= self.max_retries:
+                    raise err from exc
+                delay = self.retry_base_delay * (2**attempt)
+                attempt += 1
+                log.warning(
+                    "%s geçici hata (%s), %.1fs sonra yeniden deneniyor (%d/%d)",
+                    self.name, type(err).__name__, delay, attempt, self.max_retries,
+                )
+                self._sleep(delay)
+
     def chat(self, messages: list[Message], *, temperature: float = 0.0) -> ChatResult:
         """Mesajları gönder, cevabı ve token kullanımını döndür."""
+        return self._call(lambda: self._chat(messages, temperature))
 
     @abstractmethod
     def _embed_batch(self, texts: list[str]) -> list[list[float]]:
@@ -48,5 +91,6 @@ class LLMProvider(ABC):
         """Her metin için bir vektör döndür. Sıra korunur; büyük listeler parçalara bölünür."""
         vectors: list[list[float]] = []
         for i in range(0, len(texts), self.embed_batch_size):
-            vectors.extend(self._embed_batch(texts[i : i + self.embed_batch_size]))
+            batch = texts[i : i + self.embed_batch_size]
+            vectors.extend(self._call(lambda b=batch: self._embed_batch(b)))
         return vectors

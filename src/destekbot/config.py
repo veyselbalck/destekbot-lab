@@ -15,6 +15,10 @@ class Settings(BaseSettings):
     # Yerel geliştirme veritabanı (docker-compose.yml). Üretimde ortam değişkeniyle ezilir.
     database_url: str = "postgresql://destekbot:destekbot_dev@localhost:5433/destekbot"
 
+    # Her LLM isteği için süre sınırı (sn) ve geçici hatada en fazla kaç kez tekrar denenir.
+    llm_timeout_seconds: float = 30.0
+    llm_max_retries: int = 2
+
     gemini_api_key: str = ""
     gemini_chat_model: str = "gemini-3.5-flash-lite"
     gemini_embed_model: str = "gemini-embedding-001"

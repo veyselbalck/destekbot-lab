@@ -1,8 +1,10 @@
 """OpenAI ve Azure OpenAI aynı istemci arayüzünü kullanır; tek sınıf ikisini de kapsar."""
 
+import openai
 from openai import AzureOpenAI, OpenAI
 
 from destekbot.llm.base import ChatResult, LLMProvider, Message, Usage
+from destekbot.llm.errors import LLMError, LLMTimeoutError, LLMUnavailableError, from_status
 
 
 class OpenAIProvider(LLMProvider):
@@ -13,7 +15,9 @@ class OpenAIProvider(LLMProvider):
         embed_model: str,
         name: str = "openai",
         embed_dim: int = 1536,
+        max_retries: int = 2,
     ):
+        self.max_retries = max_retries
         self._client = client
         self._chat_model = chat_model  # Azure'da bu "deployment" adıdır
         self.embed_model = embed_model
@@ -22,11 +26,19 @@ class OpenAIProvider(LLMProvider):
 
     @classmethod
     def openai(
-        cls, api_key: str, chat_model: str, embed_model: str, embed_dim: int = 1536
+        cls,
+        api_key: str,
+        chat_model: str,
+        embed_model: str,
+        embed_dim: int = 1536,
+        timeout: float = 30.0,
+        max_retries: int = 2,
     ) -> "OpenAIProvider":
         if not api_key:
             raise ValueError("OPENAI_API_KEY boş. .env dosyasına anahtarı ekle.")
-        return cls(OpenAI(api_key=api_key), chat_model, embed_model, "openai", embed_dim)
+        # SDK'nın kendi yeniden denemesi kapalı (max_retries=0): tekrar denemeyi biz yönetiriz.
+        client = OpenAI(api_key=api_key, timeout=timeout, max_retries=0)
+        return cls(client, chat_model, embed_model, "openai", embed_dim, max_retries)
 
     @classmethod
     def azure(
@@ -37,13 +49,21 @@ class OpenAIProvider(LLMProvider):
         chat_deployment: str,
         embed_deployment: str,
         embed_dim: int = 1536,
+        timeout: float = 30.0,
+        max_retries: int = 2,
     ) -> "OpenAIProvider":
         if not (api_key and endpoint and chat_deployment):
             raise ValueError("Azure için AZURE_OPENAI_API_KEY/ENDPOINT/CHAT_DEPLOYMENT gerekli.")
-        client = AzureOpenAI(api_key=api_key, azure_endpoint=endpoint, api_version=api_version)
-        return cls(client, chat_deployment, embed_deployment, "azure", embed_dim)
+        client = AzureOpenAI(
+            api_key=api_key,
+            azure_endpoint=endpoint,
+            api_version=api_version,
+            timeout=timeout,
+            max_retries=0,
+        )
+        return cls(client, chat_deployment, embed_deployment, "azure", embed_dim, max_retries)
 
-    def chat(self, messages: list[Message], *, temperature: float = 0.0) -> ChatResult:
+    def _chat(self, messages: list[Message], temperature: float) -> ChatResult:
         resp = self._client.chat.completions.create(
             model=self._chat_model,
             messages=[{"role": m.role, "content": m.content} for m in messages],
@@ -64,3 +84,13 @@ class OpenAIProvider(LLMProvider):
             model=self.embed_model, input=texts, dimensions=self.embed_dim
         )
         return [d.embedding for d in sorted(resp.data, key=lambda d: d.index)]
+
+    def _translate(self, exc: Exception) -> LLMError | None:
+        # Sıra önemli: APITimeoutError, APIConnectionError'ın alt sınıfıdır.
+        if isinstance(exc, openai.APITimeoutError):
+            return LLMTimeoutError(f"{self.name} zaman aşımı: {exc}")
+        if isinstance(exc, openai.APIConnectionError):
+            return LLMUnavailableError(f"{self.name} bağlantı hatası: {exc}")
+        if isinstance(exc, openai.APIStatusError):
+            return from_status(exc.status_code, exc.message)
+        return None

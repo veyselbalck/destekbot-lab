@@ -1,9 +1,11 @@
 import math
 
 from google import genai
+from google.genai import errors as genai_errors
 from google.genai import types
 
 from destekbot.llm.base import ChatResult, LLMProvider, Message, Usage
+from destekbot.llm.errors import LLMError, LLMTimeoutError, LLMUnavailableError, from_status
 
 FULL_DIM = 3072  # gemini-embedding-001'in doğal boyutu
 
@@ -16,15 +18,27 @@ def _normalize(vec: list[float]) -> list[float]:
 class GeminiProvider(LLMProvider):
     name = "gemini"
 
-    def __init__(self, api_key: str, chat_model: str, embed_model: str, embed_dim: int = 1536):
+    def __init__(
+        self,
+        api_key: str,
+        chat_model: str,
+        embed_model: str,
+        embed_dim: int = 1536,
+        timeout: float = 30.0,
+        max_retries: int = 2,
+    ):
         if not api_key:
             raise ValueError("GEMINI_API_KEY boş. .env dosyasına anahtarı ekle.")
-        self._client = genai.Client(api_key=api_key)
+        # Gemini SDK zaman aşımını milisaniye ister; yeniden denemeyi biz yönetiriz (base._call).
+        self._client = genai.Client(
+            api_key=api_key, http_options=types.HttpOptions(timeout=int(timeout * 1000))
+        )
+        self.max_retries = max_retries
         self._chat_model = chat_model
         self.embed_model = embed_model
         self.embed_dim = embed_dim
 
-    def chat(self, messages: list[Message], *, temperature: float = 0.0) -> ChatResult:
+    def _chat(self, messages: list[Message], temperature: float) -> ChatResult:
         # Gemini'de system mesajı ayrı alandır; user/assistant ise "user"/"model" rolleridir.
         system = "\n".join(m.content for m in messages if m.role == "system") or None
         contents = [
@@ -60,3 +74,14 @@ class GeminiProvider(LLMProvider):
         if self.embed_dim != FULL_DIM:
             vectors = [_normalize(v) for v in vectors]
         return vectors
+
+    def _translate(self, exc: Exception) -> LLMError | None:
+        if isinstance(exc, genai_errors.APIError):
+            return from_status(exc.code, getattr(exc, "message", None) or str(exc))
+        # Ağ düzeyi hatalar SDK'nın altındaki HTTP kütüphanesinden gelir; sınıf adına bakarız.
+        name = type(exc).__name__
+        if "Timeout" in name:
+            return LLMTimeoutError(f"Gemini zaman aşımı: {exc}")
+        if "Connect" in name or "Network" in name:
+            return LLMUnavailableError(f"Gemini bağlantı hatası: {exc}")
+        return None

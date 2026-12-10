@@ -10,14 +10,24 @@ def get_provider(settings: Settings | None = None) -> LLMProvider:
         from destekbot.llm.gemini import GeminiProvider
 
         return GeminiProvider(
-            s.gemini_api_key, s.gemini_chat_model, s.gemini_embed_model, s.embed_dim
+            s.gemini_api_key,
+            s.gemini_chat_model,
+            s.gemini_embed_model,
+            s.embed_dim,
+            s.llm_timeout_seconds,
+            s.llm_max_retries,
         )
 
     from destekbot.llm.openai_compat import OpenAIProvider
 
     if s.llm_provider == "openai":
         return OpenAIProvider.openai(
-            s.openai_api_key, s.openai_chat_model, s.openai_embed_model, s.embed_dim
+            s.openai_api_key,
+            s.openai_chat_model,
+            s.openai_embed_model,
+            s.embed_dim,
+            s.llm_timeout_seconds,
+            s.llm_max_retries,
         )
 
     return OpenAIProvider.azure(
@@ -27,4 +37,6 @@ def get_provider(settings: Settings | None = None) -> LLMProvider:
         s.azure_openai_chat_deployment,
         s.azure_openai_embed_deployment,
         s.embed_dim,
+        s.llm_timeout_seconds,
+        s.llm_max_retries,
     )

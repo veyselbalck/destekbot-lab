@@ -4,7 +4,13 @@ import openai
 from openai import AzureOpenAI, OpenAI
 
 from destekbot.llm.base import ChatResult, LLMProvider, Message, Usage
-from destekbot.llm.errors import LLMError, LLMTimeoutError, LLMUnavailableError, from_status
+from destekbot.llm.errors import (
+    LLMError,
+    LLMQuotaError,
+    LLMTimeoutError,
+    LLMUnavailableError,
+    from_status,
+)
 
 
 class OpenAIProvider(LLMProvider):
@@ -92,5 +98,9 @@ class OpenAIProvider(LLMProvider):
         if isinstance(exc, openai.APIConnectionError):
             return LLMUnavailableError(f"{self.name} bağlantı hatası: {exc}")
         if isinstance(exc, openai.APIStatusError):
+            # OpenAI kredi bitince de 429 döner ("insufficient_quota"); bekleyince geçmez,
+            # bu yüzden hız sınırı (geçici) değil kredi (kalıcı) hatasıdır.
+            if exc.status_code == 429 and exc.code == "insufficient_quota":
+                return LLMQuotaError(f"{self.name} kredi/kota bitti: {exc.message}", status=429)
             return from_status(exc.status_code, exc.message)
         return None

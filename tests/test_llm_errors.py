@@ -149,3 +149,18 @@ def test_openai_hatalari_ortak_turlere_cevrilir():
     resp = httpx2.Response(429, request=req)
     rate = p._translate(openai.RateLimitError("çok hızlı", response=resp, body=None))
     assert isinstance(rate, LLMRateLimitError) and rate.status == 429
+
+
+def test_openai_429_kredi_bitti_ise_kalici_kota_hatasidir():
+    import httpx2
+    import openai
+
+    from destekbot.llm.openai_compat import OpenAIProvider
+
+    p = OpenAIProvider.openai("x", "m", "e")
+    req = httpx2.Request("POST", "https://api.openai.com/v1/chat/completions")
+    resp = httpx2.Response(429, request=req)
+    body = {"code": "insufficient_quota", "message": "You exceeded your current quota"}
+    err = p._translate(openai.RateLimitError("kota", response=resp, body=body))
+    assert isinstance(err, LLMQuotaError)
+    assert not err.retryable  # boşuna tekrar denenmez

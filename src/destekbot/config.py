@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     # Her LLM isteği için süre sınırı (sn) ve geçici hatada en fazla kaç kez tekrar denenir.
     llm_timeout_seconds: float = 30.0
     llm_max_retries: int = 2
+    # Bir LLM çağrısının tüm denemeler dahil toplam süre sınırı (sn).
+    llm_max_total_seconds: float = 60.0
 
     gemini_api_key: str = ""
     gemini_chat_model: str = "gemini-3.5-flash-lite"

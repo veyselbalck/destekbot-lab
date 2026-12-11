@@ -5,6 +5,13 @@ from destekbot.llm.base import LLMProvider
 def get_provider(settings: Settings | None = None) -> LLMProvider:
     """LLM_PROVIDER ayarına göre doğru sağlayıcıyı kurar."""
     s = settings or Settings()
+    provider = _build(s)
+    provider.max_total_seconds = s.llm_max_total_seconds
+    provider.attempt_timeout = s.llm_timeout_seconds
+    return provider
+
+
+def _build(s: Settings) -> LLMProvider:
 
     if s.llm_provider == "gemini":
         from destekbot.llm.gemini import GeminiProvider

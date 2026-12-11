@@ -1,0 +1,67 @@
+"""Arama gerçek Postgres'te: yetki filtresi çalışıyor mu (yetkisiz parça hiç dönmemeli).
+
+Gerçek veritabanı gerekir (docker compose up -d). Yoksa testler atlanır.
+Test kendi şemasında (test_retriever) çalışır, gerçek verilere dokunmaz.
+"""
+
+from pathlib import Path
+
+import psycopg
+import pytest
+from pgvector.psycopg import register_vector
+
+from destekbot.config import Settings
+from destekbot.ingest.pipeline import apply_schema, ingest
+from destekbot.rag.retriever import search
+from fakes import FakeLLM
+
+DOCS = Path(__file__).resolve().parent.parent / "data" / "documents"
+QUESTION = "maaş kademeleri L3 kıdemli uzman bandı"
+
+
+@pytest.fixture
+def conn():
+    try:
+        c = psycopg.connect(Settings(_env_file=None).database_url, autocommit=True, connect_timeout=2)
+    except psycopg.OperationalError:
+        pytest.skip("Postgres çalışmıyor (docker compose up -d)")
+    c.execute("DROP SCHEMA IF EXISTS test_retriever CASCADE")
+    c.execute("CREATE SCHEMA test_retriever")
+    c.execute("SET search_path TO test_retriever, public")
+    apply_schema(c, 1536)
+    register_vector(c)
+    ingest(c, FakeLLM(), DOCS)
+    yield c
+    c.execute("DROP SCHEMA test_retriever CASCADE")
+    c.close()
+
+
+def _docs(hits):
+    return {h.document_id for h in hits}
+
+
+def test_no_roles_means_only_herkes_documents(conn):
+    # k büyük: veritabanındaki TÜM parçalar aday, filtre dışında hiçbir şey eleme yapmasın
+    hits = search(conn, FakeLLM(), QUESTION, k=100)
+    assert hits and "ik-maas" not in _docs(hits)
+    assert _docs(hits) <= {"ik-izin", "ik-uzaktan", "bt-laptop", "bt-vpn", "sa-limitler"}
+
+
+def test_ik_role_sees_ik_documents(conn):
+    assert "ik-maas" in _docs(search(conn, FakeLLM(), QUESTION, k=100, roles=["ik"]))
+
+
+def test_unrelated_role_does_not_unlock_documents(conn):
+    hits = search(conn, FakeLLM(), QUESTION, k=100, roles=["e-ticaret"])
+    assert "ik-maas" not in _docs(hits)
+    assert "et-siparis" in _docs(hits)  # kendi rolünün belgesi açılır
+
+
+def test_any_matching_role_is_enough(conn):
+    # dt-ithalat: {dis-ticaret, satin-alma}; kullanıcı yalnızca satin-alma rolünde
+    assert "dt-ithalat" in _docs(search(conn, FakeLLM(), "ithalat", k=100, roles=["satin-alma"]))
+
+
+def test_hits_carry_version_and_date_for_conflict_handling(conn):
+    hits = search(conn, FakeLLM(), "yıllık izin", k=5)
+    assert all(h.version and h.doc_date for h in hits)

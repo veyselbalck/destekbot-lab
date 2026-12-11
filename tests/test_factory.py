@@ -37,3 +37,8 @@ def test_azure_secilir():
 def test_anahtar_yoksa_acik_hata(provider):
     with pytest.raises(ValueError):
         get_provider(_settings(llm_provider=provider))
+
+
+def test_toplam_sure_siniri_ayardan_gelir():
+    p = get_provider(_settings(llm_provider="gemini", gemini_api_key="x", llm_max_total_seconds=12, llm_timeout_seconds=5))
+    assert p.max_total_seconds == 12 and p.attempt_timeout == 5

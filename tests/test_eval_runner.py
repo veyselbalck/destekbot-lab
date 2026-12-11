@@ -62,17 +62,40 @@ def test_summarize_counts_and_ignores_unanswerable_in_retrieval():
     assert s["answer_ok"] == pytest.approx(2 / 3)
 
 
-def test_errors_count_as_failed_answers():
-    err = Result(q(), error="LLMQuotaError", fact_ok=True, cited_ok=True)
+def test_errored_questions_are_excluded_from_rates_but_counted():
+    good = Result(q(), rank=1, fact_ok=True, cited_ok=True)
+    err = Result(q(), error="LLMRateLimitError")  # ölçülemedi: "yanlış" sayılmamalı
     assert not err.answer_ok
-    assert summarize([err])["errors"] == 1
+    s = summarize([good, err])
+    assert s["errors"] == 1 and s["questions"] == 2 and s["answerable"] == 1
+    assert s["hit@1"] == 1.0 and s["answer_ok"] == 1.0
+
+
+def test_summarize_with_only_errors_does_not_divide_by_zero():
+    s = summarize([Result(q(), error="LLMTimeoutError")])
+    assert s["errors"] == 1 and s["hit@1"] == 0.0 and s["answer_ok"] == 0.0
+
+
+def test_evaluate_one_passes_question_roles_to_search(monkeypatch):
+    from destekbot.eval import runner
+
+    seen = {}
+
+    def fake_search(conn, llm, question, k=5, roles=()):
+        seen["roles"] = roles
+        return []
+
+    monkeypatch.setattr(runner, "search", fake_search)
+    llm = FakeLLM()
+    evaluate_one(None, llm, Question("q", "yetki", "soru", None, None, [], roles=["ik"]))
+    assert seen["roles"] == ["ik"]
 
 
 def test_evaluate_one_scores_a_good_answer(monkeypatch):
     from destekbot.eval import runner
 
     hits = [hit("ik-izin", "2. İzin süreleri")]
-    monkeypatch.setattr(runner, "search", lambda conn, llm, question, k=5: hits)
+    monkeypatch.setattr(runner, "search", lambda conn, llm, question, k=5, roles=(): hits)
     llm = FakeLLM()
     llm.reply = "14 gündür [1]."
     r = evaluate_one(None, llm, q())
@@ -83,7 +106,7 @@ def test_evaluate_one_scores_a_good_answer(monkeypatch):
 def test_evaluate_one_unanswerable_needs_refusal_without_sources(monkeypatch):
     from destekbot.eval import runner
 
-    monkeypatch.setattr(runner, "search", lambda conn, llm, question, k=5: [hit("ik-izin", "2. X")])
+    monkeypatch.setattr(runner, "search", lambda conn, llm, question, k=5, roles=(): [hit("ik-izin", "2. X")])
     llm = FakeLLM()
     llm.reply = answer_module.NOT_FOUND
     r = evaluate_one(None, llm, q(doc=None, section=None, must=()))

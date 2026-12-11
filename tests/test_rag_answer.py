@@ -1,6 +1,6 @@
 """Cevap üretme mantığı: prompt, kaynak atıfı, "bulamadım" yolu. Veritabanı ve ağ yok."""
 
-from destekbot.rag.answer import NOT_FOUND, answer, build_messages, cited_sources
+from destekbot.rag.answer import NOT_FOUND, UNSOURCED, answer, build_messages, cited_sources
 from destekbot.rag.retriever import Hit
 from fakes import FakeLLM
 
@@ -51,3 +51,17 @@ def test_no_hits_skips_llm_call():
     result = answer(llm, "herhangi bir soru", [])
     assert result.text == NOT_FOUND
     assert llm.chat_calls == []
+
+
+def test_answer_without_any_citation_is_not_served():
+    llm = FakeLLM()
+    llm.reply = "Yıllık izin 14 gündür."  # atıf yok: kaynaksız bilgi kullanıcıya gitmemeli
+    result = answer(llm, "kaç gün izin?", HITS)
+    assert result.text == UNSOURCED
+    assert result.sources == []
+
+
+def test_answer_citing_nonexistent_chunk_is_not_served():
+    llm = FakeLLM()
+    llm.reply = "14 gündür [9]."  # var olmayan parça numarası
+    assert answer(llm, "kaç gün izin?", HITS).text == UNSOURCED

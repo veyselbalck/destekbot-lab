@@ -10,6 +10,7 @@
 import json
 import logging
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -32,6 +33,7 @@ class Question:
     section: str | None  # bölüm numarası öneki, örn. "2."
     must_contain: list[str]
     must_not_contain: list[str] = field(default_factory=list)  # eski/çelişkili bilgi geçmemeli
+    roles: list[str] = field(default_factory=list)  # soruyu soran kullanıcının rolleri (yetki testi)
 
 
 @dataclass
@@ -73,7 +75,7 @@ def rank_of(q: Question, hits: list[Hit]) -> int | None:
     return None
 
 
-def facts_present(text: str, must_contain: list[str], must_not_contain: list[str] = ()) -> bool:
+def facts_present(text: str, must_contain: list[str], must_not_contain: Sequence[str] = ()) -> bool:
     low = text.lower()
     return all(m.lower() in low for m in must_contain) and not any(
         m.lower() in low for m in must_not_contain
@@ -83,7 +85,7 @@ def facts_present(text: str, must_contain: list[str], must_not_contain: list[str
 def evaluate_one(conn: psycopg.Connection, llm: LLMProvider, q: Question) -> Result:
     res = Result(q)
     try:
-        hits = search(conn, llm, q.question, k=K)
+        hits = search(conn, llm, q.question, k=K, roles=q.roles)
         res.rank = rank_of(q, hits) if q.doc else None
         ans = answer(llm, q.question, hits)
     except LLMError as exc:
@@ -101,29 +103,34 @@ def evaluate_one(conn: psycopg.Connection, llm: LLMProvider, q: Question) -> Res
 
 
 def summarize(results: list[Result]) -> dict:
-    """Sayıları tek yerde toplar. Cevapsız sorular arama metriklerine girmez."""
-    answerable = [r for r in results if r.answerable]
-    unanswerable = [r for r in results if not r.answerable]
+    """Sayıları tek yerde toplar.
 
-    def hit_at(k: int) -> float:
-        return sum(1 for r in answerable if r.rank is not None and r.rank <= k) / len(answerable)
+    Hata veren sorular (ağ, kota...) oranlara girmez: "sistem yanlış yaptı" ile "ölçemedik"
+    ayrı şeylerdir. Hata sayısı ayrıca raporlanır. Cevapsız sorular arama metriklerine girmez.
+    """
+    measured = [r for r in results if not r.error]
+    answerable = [r for r in measured if r.answerable]
+    unanswerable = [r for r in measured if not r.answerable]
 
     def frac(rs: list[Result], pred) -> float:
         return sum(1 for r in rs if pred(r)) / len(rs) if rs else 0.0
+
+    def hit_at(k: int) -> float:
+        return frac(answerable, lambda r: r.rank is not None and r.rank <= k)
 
     return {
         "questions": len(results),
         "answerable": len(answerable),
         "unanswerable": len(unanswerable),
-        "hit@1": hit_at(1) if answerable else 0.0,
-        "hit@3": hit_at(3) if answerable else 0.0,
-        "hit@5": hit_at(5) if answerable else 0.0,
+        "hit@1": hit_at(1),
+        "hit@3": hit_at(3),
+        "hit@5": hit_at(5),
         "mrr": (sum(1 / r.rank for r in answerable if r.rank) / len(answerable)) if answerable else 0.0,
         "fact_ok": frac(answerable, lambda r: r.fact_ok),
         "cited_ok": frac(answerable, lambda r: r.cited_ok),
         "refusal_ok": frac(unanswerable, lambda r: r.refusal_ok),
-        "answer_ok": frac(results, lambda r: r.answer_ok),
-        "errors": sum(1 for r in results if r.error),
+        "answer_ok": frac(measured, lambda r: r.answer_ok),
+        "errors": len(results) - len(measured),
         "input_tokens": sum(r.input_tokens for r in results),
         "output_tokens": sum(r.output_tokens for r in results),
     }

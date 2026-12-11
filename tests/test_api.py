@@ -15,6 +15,9 @@ from fakes import FakeLLM
 HITS = [Hit("ik-izin", "Yıllık İzin Yönetmeliği", "2. İzin süreleri", "14 gün.", 0.75)]
 
 
+calls: list[dict] = []  # API'nin search'e verdiği ek argümanlar
+
+
 class _FakeConn(contextlib.AbstractContextManager):
     def __exit__(self, *exc):
         return None
@@ -27,7 +30,13 @@ def llm():
 
 @pytest.fixture
 def client(llm, monkeypatch):
-    monkeypatch.setattr(app_module, "search", lambda conn, llm, q, k=5: HITS)
+    calls.clear()
+
+    def fake_search(conn, llm, q, **kwargs):
+        calls.append(kwargs)
+        return HITS
+
+    monkeypatch.setattr(app_module, "search", fake_search)
     app = app_module.create_app(Settings(_env_file=None), llm=llm, connect=lambda: _FakeConn())
     return TestClient(app)
 
@@ -76,3 +85,10 @@ def test_database_down_is_503(llm):
     app = app_module.create_app(Settings(_env_file=None), llm=llm, connect=no_db)
     r = TestClient(app).post("/ask", json={"question": "yıllık izin kaç gün"})
     assert r.status_code == 503
+
+
+def test_anonymous_request_gets_no_extra_roles(client, llm):
+    # Giriş (Keycloak) gelene kadar API yalnızca "herkes" belgelerini görür: rol geçirilmemeli.
+    llm.reply = "14 gündür [1]."
+    client.post("/ask", json={"question": "yıllık izin kaç gün"})
+    assert calls == [{}]

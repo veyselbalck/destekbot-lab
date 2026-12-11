@@ -5,13 +5,17 @@ yazar, biz de yalnızca gerçekten atıf yapılan parçaları kaynak olarak dön
 "bakıldı ama kullanılmadı" parçalar görünmez.
 """
 
+import logging
 import re
 from dataclasses import dataclass
 
 from destekbot.llm.base import LLMProvider, Message, Usage
 from destekbot.rag.retriever import Hit
 
+log = logging.getLogger(__name__)
+
 NOT_FOUND = "Bu soruya belgelerde cevap bulamadım."
+UNSOURCED = "Cevabı belgelerle doğrulayamadım. Lütfen soruyu farklı bir şekilde sorun."
 
 SYSTEM_PROMPT = f"""Sen Atlas Holding çalışanları için kurumsal bilgi asistanısın.
 Kurallar:
@@ -59,7 +63,13 @@ def cited_sources(text: str, hits: list[Hit]) -> list[Source]:
 
 
 def answer(llm: LLMProvider, question: str, hits: list[Hit]) -> Answer:
-    if not hits:  # veritabanı boşsa LLM'e gitmeye gerek yok
+    if not hits:  # kullanıcının görebileceği parça yoksa LLM'e gitmeye gerek yok
         return Answer(NOT_FOUND, [], Usage(), "")
     result = llm.chat(build_messages(question, hits))
-    return Answer(result.text.strip(), cited_sources(result.text, hits), result.usage, result.model)
+    text = result.text.strip()
+    sources = cited_sources(text, hits)
+    if not sources and NOT_FOUND not in text:
+        # Kaynaksız bilgi sunmayız: model kural 2'yi çiğnedi. Metin loga yazılmaz (kişisel veri olabilir).
+        log.warning("Model atıf yapmadan cevap verdi, cevap sunulmadı")
+        text = UNSOURCED
+    return Answer(text, sources, result.usage, result.model)

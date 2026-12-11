@@ -1,9 +1,12 @@
 """Arama: soruyu vektöre çevirir, veritabanından en yakın parçaları getirir.
 
-Şimdilik yalnızca vektör arama. Hibrit arama + yeniden sıralama sonraki işte (AI-5),
-yetki filtresi de ayrı bir işte gelecek: bu yüzden arama tek bir yerde durur, sonradan genişler.
+Şimdilik yalnızca vektör arama. Hibrit arama + yeniden sıralama sonraki işte (AI-5).
+
+Yetki: kullanıcı yalnızca `access` listesi kendi rollerinden biriyle kesişen parçaları görür.
+Filtre LLM'e gitmeden ÖNCE, veritabanında uygulanır: yetkisiz parça prompt'a hiç girmez.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import psycopg
@@ -16,6 +19,7 @@ _SQL = """
 SELECT c.document_id, d.title, c.section, c.content, 1 - (c.embedding <=> %(q)s) AS similarity
 FROM chunks c
 JOIN documents d ON d.id = c.document_id
+WHERE c.access && %(roles)s::text[]
 ORDER BY c.embedding <=> %(q)s
 LIMIT %(k)s
 """
@@ -30,8 +34,18 @@ class Hit:
     similarity: float
 
 
-def search(conn: psycopg.Connection, llm: LLMProvider, question: str, k: int = 5) -> list[Hit]:
-    """conn'a pgvector tipi tanıtılmış olmalı (register_vector)."""
+def search(
+    conn: psycopg.Connection,
+    llm: LLMProvider,
+    question: str,
+    k: int = 5,
+    roles: Sequence[str] = (),
+) -> list[Hit]:
+    """conn'a pgvector tipi tanıtılmış olmalı (register_vector).
+
+    roles: kullanıcının rolleri. "herkes" belgeleri her zaman görünür, ayrıca yazmak gerekmez.
+    """
     vec = Vector(llm.embed([question])[0])
-    rows = conn.execute(_SQL, {"q": vec, "k": k}).fetchall()
+    allowed = sorted({"herkes", *roles})
+    rows = conn.execute(_SQL, {"q": vec, "k": k, "roles": allowed}).fetchall()
     return [Hit(*row) for row in rows]

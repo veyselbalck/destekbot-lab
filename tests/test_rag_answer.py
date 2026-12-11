@@ -80,3 +80,11 @@ def test_prompt_shows_version_and_date_so_model_can_tell_which_is_newer():
 def test_system_prompt_tells_model_to_prefer_newest_document_on_conflict():
     system = build_messages("x", HITS)[0].content
     assert "çelişirse" in system and "en yeni" in system
+
+
+def test_not_found_phrase_cannot_smuggle_uncited_info():
+    llm = FakeLLM()
+    llm.reply = f"{NOT_FOUND} Ancak genelde 20 gündür."  # "bulamadım" dedikten sonra kaynaksız bilgi
+    result = answer(llm, "kaç gün izin?", HITS)
+    assert result.text == NOT_FOUND
+    assert result.sources == []

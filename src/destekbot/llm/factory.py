@@ -7,6 +7,7 @@ def get_provider(settings: Settings | None = None) -> LLMProvider:
     s = settings or Settings()
     provider = _build(s)
     provider.max_total_seconds = s.llm_max_total_seconds
+    provider.attempt_timeout = s.llm_timeout_seconds
     return provider
 
 

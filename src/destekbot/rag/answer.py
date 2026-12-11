@@ -77,8 +77,13 @@ def answer(llm: LLMProvider, question: str, hits: list[Hit]) -> Answer:
     result = llm.chat(build_messages(question, hits))
     text = result.text.strip()
     sources = cited_sources(text, hits)
-    if not sources and NOT_FOUND not in text:
-        # Kaynaksız bilgi sunmayız: model kural 2'yi çiğnedi. Metin loga yazılmaz (kişisel veri olabilir).
-        log.warning("Model atıf yapmadan cevap verdi, cevap sunulmadı")
-        text = UNSOURCED
+    if not sources:
+        # Atıfsız metin kullanıcıya gitmez. "Bulamadım" demiş modelin eklediği ek cümleler de
+        # kaynaksız bilgidir: yalnızca sabit "bulamadım" cevabı döner.
+        if NOT_FOUND in text:
+            text = NOT_FOUND
+        else:
+            # Model kural 2'yi çiğnedi. Metin loga yazılmaz (kişisel veri olabilir).
+            log.warning("Model atıf yapmadan cevap verdi, cevap sunulmadı")
+            text = UNSOURCED
     return Answer(text, sources, result.usage, result.model)

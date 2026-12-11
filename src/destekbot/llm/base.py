@@ -46,6 +46,7 @@ class LLMProvider(ABC):
     max_retries: int = 2  # ilk denemeden sonra en fazla kaç kez tekrar
     retry_base_delay: float = 1.0  # saniye; her denemede ikiye katlanır (1s, 2s, ...)
     max_total_seconds: float = 60.0  # bir çağrının (tüm denemeler + beklemeler) toplam süre sınırı
+    attempt_timeout: float = 30.0  # tek denemenin en kötü süresi (sağlayıcının zaman aşımı)
 
     @abstractmethod
     def _chat(self, messages: list[Message], temperature: float) -> ChatResult:
@@ -65,7 +66,8 @@ class LLMProvider(ABC):
         """İsteği çalıştırır: hatayı ortak türe çevirir, geçici hatada bekleyip tekrar dener.
 
         Toplam süre sınırı: her deneme kendi zaman aşımına sahip, ama 3 deneme + beklemeler
-        kullanıcıyı dakikalarca bekletebilir. Bir sonraki bekleme sınırı aşıyorsa pes edilir.
+        kullanıcıyı dakikalarca bekletebilir. Yeni deneme yalnızca EN KÖTÜ durumda da (bekleme +
+        deneme zaman aşımı sonuna kadar sürse) sınırı aşmayacaksa yapılır; yani sınır garantidir.
         """
         started = self._now()
         attempt = 0
@@ -81,8 +83,8 @@ class LLMProvider(ABC):
                 if not err.retryable or attempt >= self.max_retries:
                     raise err from exc
                 delay = self.retry_base_delay * (2**attempt)
-                if self._now() - started + delay >= self.max_total_seconds:
-                    raise err from exc  # bekleyip yeniden denemeye süre kalmadı
+                if self._now() - started + delay + self.attempt_timeout >= self.max_total_seconds:
+                    raise err from exc  # yeni denemeye süre bütçesi yetmez
                 attempt += 1
                 log.warning(
                     "%s geçici hata (%s), %.1fs sonra yeniden deneniyor (%d/%d)",

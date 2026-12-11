@@ -189,10 +189,21 @@ class SlowFlakyLLM(FlakyLLM):
 def test_toplam_sure_siniri_asilacaksa_tekrar_denenmez():
     llm = SlowFlakyLLM(attempt_seconds=30.0)
     llm.max_total_seconds = 60.0
+    llm.attempt_timeout = 30.0
     with pytest.raises(LLMUnavailableError):
         llm.chat(MSG)
-    # 1. deneme 30s, bekleme 1s -> 31s, 2. deneme -> 61s: sınır aşıldı, 3. deneme yapılmaz
-    assert llm.calls == 2
+    # 1. deneme 30s sürdü; bir tane daha (1s bekleme + en fazla 30s deneme) 61s'yi bulur: denenmez
+    assert llm.calls == 1
+
+
+@pytest.mark.parametrize("attempt_seconds", [0.0, 5.0, 20.0, 29.0, 29.9, 30.0])
+def test_toplam_sure_hicbir_durumda_siniri_asmaz(attempt_seconds):
+    llm = SlowFlakyLLM(attempt_seconds=attempt_seconds)
+    llm.max_total_seconds = 60.0
+    llm.attempt_timeout = 30.0  # bir deneme en fazla bu kadar sürebilir
+    with pytest.raises(LLMUnavailableError):
+        llm.chat(MSG)
+    assert llm.clock <= 60.0
 
 
 def test_sure_siniri_hizli_denemeleri_etkilemez():

@@ -164,3 +164,40 @@ def test_openai_429_kredi_bitti_ise_kalici_kota_hatasidir():
     err = p._translate(openai.RateLimitError("kota", response=resp, body=body))
     assert isinstance(err, LLMQuotaError)
     assert not err.retryable  # boşuna tekrar denenmez
+
+
+class SlowFlakyLLM(FlakyLLM):
+    """Her deneme `attempt_seconds` sürer (sahte saat): toplam süre sınırını sınamak için."""
+
+    def __init__(self, attempt_seconds: float):
+        super().__init__(Boom(), fail_times=99)
+        self.attempt_seconds = attempt_seconds
+        self.clock = 0.0
+
+    def _now(self):
+        return self.clock
+
+    def _chat(self, messages, temperature):
+        self.clock += self.attempt_seconds
+        return super()._chat(messages, temperature)
+
+    def _sleep(self, seconds):
+        self.clock += seconds
+        super()._sleep(seconds)
+
+
+def test_toplam_sure_siniri_asilacaksa_tekrar_denenmez():
+    llm = SlowFlakyLLM(attempt_seconds=30.0)
+    llm.max_total_seconds = 60.0
+    with pytest.raises(LLMUnavailableError):
+        llm.chat(MSG)
+    # 1. deneme 30s, bekleme 1s -> 31s, 2. deneme -> 61s: sınır aşıldı, 3. deneme yapılmaz
+    assert llm.calls == 2
+
+
+def test_sure_siniri_hizli_denemeleri_etkilemez():
+    llm = SlowFlakyLLM(attempt_seconds=0.1)
+    llm.max_total_seconds = 60.0
+    with pytest.raises(LLMUnavailableError):
+        llm.chat(MSG)
+    assert llm.calls == 3  # normal tekrar hakkı kullanıldı

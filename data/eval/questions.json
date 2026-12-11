@@ -52,5 +52,7 @@
   {"id": "q26", "category": "yetki-red", "question": "L3 kıdemli uzman maaş bandı kaç TL?",
    "doc": null, "section": null, "must_contain": []},
   {"id": "q27", "category": "yetki", "question": "L3 kıdemli uzman maaş bandı kaç TL?",
-   "doc": "ik-maas", "section": "1.", "must_contain": ["95.000"], "roles": ["ik"]}
+   "doc": "ik-maas", "section": "1.", "must_contain": ["95.000"], "roles": ["ik"]},
+  {"id": "q28", "category": "kapsam-tuzagi", "question": "Trendyol siparişleri kaç iş günü içinde kargoya verilmeli?",
+   "doc": "et-pazaryeri", "section": "3.", "must_contain": ["1 iş günü"], "must_not_contain": ["4 iş günü"], "roles": ["e-ticaret"]}
 ]

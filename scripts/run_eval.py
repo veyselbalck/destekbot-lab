@@ -2,9 +2,12 @@
 
 Önce:      docker compose up -d   (ve belgeler yüklenmiş olmalı: python scripts/ingest.py)
 Çalıştır:  python scripts/run_eval.py
+Kararsızlık ölçümü:  python scripts/run_eval.py --only q09,q18 --repeat 5
+           (aynı soru birkaç kez sorulur; model her seferinde aynı cevabı vermeyebilir)
 Rapor:     eval-reports/<zaman>.json (git'e girmez)
 """
 
+import argparse
 import json
 import sys
 from dataclasses import asdict
@@ -28,15 +31,42 @@ def pct(x: float) -> str:
     return f"{x * 100:5.1f}%"
 
 
+def print_repeat_summary(results, repeat: int) -> None:
+    """Her soru için kaç denemede doğru çıktı; ölçülemeyen (hatalı) denemeler ayrı yazılır."""
+    by_id: dict[str, list] = {}
+    for r in results:
+        by_id.setdefault(r.question.id, []).append(r)
+    for qid, rs in by_id.items():
+        ok = sum(1 for r in rs if r.answer_ok)
+        err = sum(1 for r in rs if r.error)
+        print(f"{qid}: {ok}/{len(rs) - err} doğru" + (f" ({err} hata, sayılmadı)" if err else ""))
+        for r in rs:
+            if not r.error and not r.answer_ok:
+                print(f"    ✗ {r.answer[:150]!r}")
+
+
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--only", help="virgülle ayrılmış soru kimlikleri, örn. q09,q18")
+    ap.add_argument("--repeat", type=int, default=1, help="her soruyu kaç kez sor")
+    args = ap.parse_args()
+
     settings = Settings()
     llm = get_provider(settings)
     questions = load_questions(QUESTIONS)
+    if args.only:
+        wanted = set(args.only.split(","))
+        questions = [q for q in questions if q.id in wanted]
+    questions = [q for q in questions for _ in range(args.repeat)]  # q09,q09,q09,q18,q18,...
 
     with psycopg.connect(settings.database_url) as conn:
         register_vector(conn)
         results = evaluate(conn, llm, questions, pause=PAUSE_SECONDS)
+
+    if args.repeat > 1:
+        print_repeat_summary(results, args.repeat)
+        return
 
     print(f"{'id':<5}{'tür':<13}{'sıra':<6}{'bilgi':<7}{'kaynak':<8}{'sonuç':<7}soru")
     for r in results:

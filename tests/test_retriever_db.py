@@ -60,3 +60,8 @@ def test_unrelated_role_does_not_unlock_documents(conn):
 def test_any_matching_role_is_enough(conn):
     # dt-ithalat: {dis-ticaret, satin-alma}; kullanıcı yalnızca satin-alma rolünde
     assert "dt-ithalat" in _docs(search(conn, FakeLLM(), "ithalat", k=100, roles=["satin-alma"]))
+
+
+def test_hits_carry_version_and_date_for_conflict_handling(conn):
+    hits = search(conn, FakeLLM(), "yıllık izin", k=5)
+    assert all(h.version and h.doc_date for h in hits)

@@ -1,5 +1,7 @@
 """Cevap üretme mantığı: prompt, kaynak atıfı, "bulamadım" yolu. Veritabanı ve ağ yok."""
 
+from datetime import date
+
 from destekbot.rag.answer import NOT_FOUND, UNSOURCED, answer, build_messages, cited_sources
 from destekbot.rag.retriever import Hit
 from fakes import FakeLLM
@@ -65,3 +67,16 @@ def test_answer_citing_nonexistent_chunk_is_not_served():
     llm = FakeLLM()
     llm.reply = "14 gündür [9]."  # var olmayan parça numarası
     assert answer(llm, "kaç gün izin?", HITS).text == UNSOURCED
+
+
+def test_prompt_shows_version_and_date_so_model_can_tell_which_is_newer():
+    old = Hit("bt-vpn", "VPN", "4. Destek", "8 iş saati.", 0.6, "1.4", date(2024, 6, 3))
+    new = Hit("bt-laptop", "Laptop", "4. Arıza", "4 iş saati.", 0.5, "2.1", date(2026, 1, 20))
+    user = build_messages("yanıt süresi?", [old, new])[1].content
+    assert "[1] VPN (sürüm 1.4, 2024-06-03) > 4. Destek" in user
+    assert "[2] Laptop (sürüm 2.1, 2026-01-20) > 4. Arıza" in user
+
+
+def test_system_prompt_tells_model_to_prefer_newest_document_on_conflict():
+    system = build_messages("x", HITS)[0].content
+    assert "çelişirse" in system and "en yeni" in system

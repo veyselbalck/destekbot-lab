@@ -4,10 +4,11 @@ from google import genai
 from google.genai import errors as genai_errors
 from google.genai import types
 
-from destekbot.llm.base import ChatResult, LLMProvider, Message, Usage
+from destekbot.llm.base import ChatResult, EmbedKind, LLMProvider, Message, Usage
 from destekbot.llm.errors import LLMError, LLMTimeoutError, LLMUnavailableError, from_status
 
 FULL_DIM = 3072  # gemini-embedding-001'in doğal boyutu
+TASK_TYPES = {"document": "RETRIEVAL_DOCUMENT", "query": "RETRIEVAL_QUERY"}
 
 
 def _normalize(vec: list[float]) -> list[float]:
@@ -63,11 +64,21 @@ class GeminiProvider(LLMProvider):
         )
         return ChatResult(text=resp.text or "", usage=usage, model=self._chat_model)
 
-    def _embed_batch(self, texts: list[str]) -> list[list[float]]:
+    def _task_type(self, kind: EmbedKind) -> str | None:
+        # task_type'ı yalnızca gemini-embedding-001 kabul eder; yeni modeller metin öneki ister.
+        return TASK_TYPES[kind] if "embedding-001" in self.embed_model else None
+
+    @property
+    def document_task(self) -> str:
+        return self._task_type("document") or ""
+
+    def _embed_batch(self, texts: list[str], kind: EmbedKind) -> list[list[float]]:
         resp = self._client.models.embed_content(
             model=self.embed_model,
             contents=texts,
-            config=types.EmbedContentConfig(output_dimensionality=self.embed_dim),
+            config=types.EmbedContentConfig(
+                output_dimensionality=self.embed_dim, task_type=self._task_type(kind)
+            ),
         )
         vectors = [list(e.values) for e in resp.embeddings]
         # Kısaltılmış vektörler birim uzunlukta gelmez; kosinüs araması için normalize ederiz.

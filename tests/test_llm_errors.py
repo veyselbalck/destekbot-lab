@@ -102,11 +102,11 @@ def test_embed_de_ayni_korumayi_kullanir():
     class FlakyEmbed(FakeLLM):
         calls = 0
 
-        def _embed_batch(self, texts):
+        def _embed_batch(self, texts, kind):
             self.calls += 1
             if self.calls == 1:
                 raise Boom()
-            return super()._embed_batch(texts)
+            return super()._embed_batch(texts, kind)
 
         def _translate(self, exc):
             return LLMRateLimitError("429", status=429)

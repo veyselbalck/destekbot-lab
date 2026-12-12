@@ -28,11 +28,11 @@ class CachedEmbed:
         self.llm = llm
         self.cache: dict[str, list[float]] = {}
 
-    def embed(self, texts: list[str]) -> list[list[float]]:
+    def embed(self, texts: list[str], *, kind: str) -> list[list[float]]:
         for t in texts:
             if t not in self.cache:
                 time.sleep(PAUSE_SECONDS)
-                self.cache[t] = self.llm.embed([t])[0]
+                self.cache[t] = self.llm.embed([t], kind=kind)[0]
         return [self.cache[t] for t in texts]
 
 

@@ -13,6 +13,7 @@ class FakeLLM(LLMProvider):
         self.embed_dim = dim
         self.embed_batch_size = batch_size
         self.batch_sizes: list[int] = []  # her toplu isteğin boyutu
+        self.kinds: list[str] = []  # her toplu isteğin türü (document / query)
         self.reply = ""  # chat() bu metni döndürür
         self.chat_calls: list[list[Message]] = []  # chat'e giden mesajlar
 
@@ -23,8 +24,9 @@ class FakeLLM(LLMProvider):
     def _translate(self, exc: Exception):
         return None
 
-    def _embed_batch(self, texts: list[str]) -> list[list[float]]:
+    def _embed_batch(self, texts: list[str], kind: str = "document") -> list[list[float]]:
         self.batch_sizes.append(len(texts))
+        self.kinds.append(kind)
         out = []
         for t in texts:
             digest = hashlib.sha256(t.encode("utf-8")).digest()

@@ -15,6 +15,7 @@ from destekbot.llm.errors import LLMError
 
 log = logging.getLogger(__name__)
 T = TypeVar("T")
+EmbedKind = Literal["document", "query"]  # aranacak metin mi, arayan soru mu
 
 
 @dataclass(frozen=True)
@@ -43,6 +44,7 @@ class LLMProvider(ABC):
     embed_model: str
     embed_dim: int
     embed_batch_size: int = 50  # sağlayıcılar tek istekte sınırlı sayıda metin kabul eder
+    document_task: str = ""  # belge vektörü hangi görev türüyle üretiliyor (değişirse yeniden yükle)
     max_retries: int = 2  # ilk denemeden sonra en fazla kaç kez tekrar
     retry_base_delay: float = 1.0  # saniye; her denemede ikiye katlanır (1s, 2s, ...)
     max_total_seconds: float = 60.0  # bir çağrının (tüm denemeler + beklemeler) toplam süre sınırı
@@ -97,13 +99,16 @@ class LLMProvider(ABC):
         return self._call(lambda: self._chat(messages, temperature))
 
     @abstractmethod
-    def _embed_batch(self, texts: list[str]) -> list[list[float]]:
+    def _embed_batch(self, texts: list[str], kind: EmbedKind) -> list[list[float]]:
         """Tek bir toplu istek: en fazla embed_batch_size metin."""
 
-    def embed(self, texts: list[str]) -> list[list[float]]:
-        """Her metin için bir vektör döndür. Sıra korunur; büyük listeler parçalara bölünür."""
+    def embed(self, texts: list[str], *, kind: EmbedKind = "document") -> list[list[float]]:
+        """Her metin için bir vektör döndür. Sıra korunur; büyük listeler parçalara bölünür.
+
+        kind: soru aratılırken "query" verilir. Bazı modeller ikisini farklı gömer.
+        """
         vectors: list[list[float]] = []
         for i in range(0, len(texts), self.embed_batch_size):
             batch = texts[i : i + self.embed_batch_size]
-            vectors.extend(self._call(lambda b=batch: self._embed_batch(b)))
+            vectors.extend(self._call(lambda b=batch: self._embed_batch(b, kind)))
         return vectors

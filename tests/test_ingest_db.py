@@ -76,3 +76,12 @@ def test_degisen_belge_yeniden_islenir_ve_kalkan_silinir(conn, tmp_path):
     assert conn.execute(
         "SELECT DISTINCT access FROM chunks WHERE document_id = %s", (manifest[0]["id"],)
     ).fetchall() == [(["ik"],)]
+
+
+def test_embedding_turu_degisince_belgeler_yeniden_islenir(conn):
+    ingest(conn, FakeLLM(), DOCS)
+    llm = FakeLLM()
+    llm.document_task = "RETRIEVAL_DOCUMENT"  # vektörler artık farklı üretiliyor
+    stats = ingest(conn, llm, DOCS)
+    assert stats.updated == COUNT and stats.skipped == 0
+    assert set(llm.kinds) == {"document"}

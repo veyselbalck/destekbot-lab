@@ -58,7 +58,7 @@ def search(
     """
     if mode not in MODES:
         raise ValueError(f"bilinmeyen arama modu: {mode}")
-    vec = Vector(llm.embed([question])[0])
+    vec = Vector(llm.embed([question], kind="query")[0])
     allowed = sorted({"herkes", *roles})
     params = {"q": vec, "k": k, "roles": allowed}
     if mode == "vector":

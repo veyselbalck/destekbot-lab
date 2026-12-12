@@ -25,7 +25,7 @@ def main() -> None:
     question = " ".join(sys.argv[1:]) or "yıllık izin kaç gün"
     settings = Settings()
     llm = get_provider(settings)
-    vec = Vector(llm.embed([question])[0])
+    vec = Vector(llm.embed([question], kind="query")[0])
 
     with psycopg.connect(settings.database_url) as conn:
         register_vector(conn)

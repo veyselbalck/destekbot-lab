@@ -3,7 +3,7 @@
 import openai
 from openai import AzureOpenAI, OpenAI
 
-from destekbot.llm.base import ChatResult, LLMProvider, Message, Usage
+from destekbot.llm.base import ChatResult, EmbedKind, LLMProvider, Message, Usage
 from destekbot.llm.errors import (
     LLMError,
     LLMQuotaError,
@@ -84,7 +84,8 @@ class OpenAIProvider(LLMProvider):
             text=resp.choices[0].message.content or "", usage=usage, model=self._chat_model
         )
 
-    def _embed_batch(self, texts: list[str]) -> list[list[float]]:
+    def _embed_batch(self, texts: list[str], kind: EmbedKind) -> list[list[float]]:
+        # OpenAI embedding modellerinde soru/belge ayrımı yok, kind kullanılmaz.
         # `dimensions` yalnızca text-embedding-3 ailesinde geçerlidir (ada-002 desteklemez).
         resp = self._client.embeddings.create(
             model=self.embed_model, input=texts, dimensions=self.embed_dim

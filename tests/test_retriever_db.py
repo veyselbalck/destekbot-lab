@@ -65,3 +65,15 @@ def test_any_matching_role_is_enough(conn):
 def test_hits_carry_version_and_date_for_conflict_handling(conn):
     hits = search(conn, FakeLLM(), "yıllık izin", k=5)
     assert all(h.version and h.doc_date for h in hits)
+
+
+@pytest.mark.parametrize("mode", ["bm25", "hybrid"])
+def test_keyword_search_modes_respect_the_role_filter(conn, mode):
+    hits = search(conn, FakeLLM(), QUESTION, k=100, mode=mode)
+    assert hits and "ik-maas" not in _docs(hits)
+    assert "ik-maas" in _docs(search(conn, FakeLLM(), QUESTION, k=100, roles=["ik"], mode=mode))
+
+
+def test_bm25_finds_the_section_by_its_words(conn):
+    top = search(conn, FakeLLM(), "babalık izni", k=1, mode="bm25")[0]
+    assert top.document_id == "ik-izin" and top.section.startswith("5.")

@@ -49,9 +49,15 @@ def _meta(h: Hit) -> str:
     return f" (sürüm {h.version}, {h.doc_date.isoformat()})" if h.doc_date else ""
 
 
+def _scope(h: Hit) -> str:
+    """Parça tek başına neden söz ettiğini söylemeyebilir; belgenin kapsamı modele de verilir."""
+    return f"Kapsam: {h.scope}\n" if h.scope else ""
+
+
 def build_messages(question: str, hits: list[Hit]) -> list[Message]:
     blocks = [
-        f"[{i}] {h.title}{_meta(h)} > {h.section}\n{h.content}" for i, h in enumerate(hits, start=1)
+        f"[{i}] {h.title}{_meta(h)} > {h.section}\n{_scope(h)}{h.content}"
+        for i, h in enumerate(hits, start=1)
     ]
     context = "\n\n".join(blocks)
     user = f"BELGE PARÇALARI:\n{context}\n\nSORU: {question}"

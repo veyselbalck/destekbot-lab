@@ -7,9 +7,9 @@ from destekbot.sources import load_sources
 SRC = Path(__file__).resolve().parent.parent / "data" / "sources"
 
 
-def test_on_belge_var_ve_uc_bicim_kullaniliyor():
+def test_belge_seti_tam_ve_uc_bicim_kullaniliyor():
     docs = load_sources(SRC)
-    assert len(docs) == 10
+    assert len(docs) == 24
     assert {d.format for d in docs} == {"md", "docx", "pdf"}
 
 

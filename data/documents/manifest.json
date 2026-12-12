@@ -122,5 +122,174 @@
     "version": "1.5",
     "date": "2025-08-18",
     "file": "10-ithalat-ve-hammadde-alimi.docx"
+  },
+  {
+    "id": "ik-ucretsiz-izin",
+    "title": "Ücretsiz İzin ve Uzun Süreli İzin Yönergesi",
+    "department": "İK",
+    "access": [
+      "herkes"
+    ],
+    "format": "docx",
+    "version": "1.1",
+    "date": "2025-05-12",
+    "file": "11-ucretsiz-izin.docx"
+  },
+  {
+    "id": "ik-dogum",
+    "title": "Doğum, Süt ve Ebeveyn İzni Rehberi",
+    "department": "İK",
+    "access": [
+      "herkes"
+    ],
+    "format": "md",
+    "version": "1.0",
+    "date": "2025-03-04",
+    "file": "12-dogum-ve-ebeveyn-izni.md"
+  },
+  {
+    "id": "ik-vardiya",
+    "title": "Mağaza ve Depo Vardiya ve İzin Planlama Talimatı",
+    "department": "İK",
+    "access": [
+      "herkes"
+    ],
+    "format": "pdf",
+    "version": "2.3",
+    "date": "2025-10-01",
+    "file": "13-magaza-depo-vardiya.pdf"
+  },
+  {
+    "id": "ik-seyahat",
+    "title": "Seyahat ve Masraf Yönetmeliği",
+    "department": "İK",
+    "access": [
+      "herkes"
+    ],
+    "format": "pdf",
+    "version": "3.2",
+    "date": "2025-12-05",
+    "file": "14-seyahat-ve-masraf.pdf"
+  },
+  {
+    "id": "ik-egitim",
+    "title": "Eğitim ve Sertifika Desteği Yönergesi",
+    "department": "İK",
+    "access": [
+      "herkes"
+    ],
+    "format": "md",
+    "version": "1.4",
+    "date": "2026-02-11",
+    "file": "15-egitim-destegi.md"
+  },
+  {
+    "id": "bt-telefon",
+    "title": "Kurumsal Cep Telefonu ve Hat Tahsis Prosedürü",
+    "department": "BT",
+    "access": [
+      "herkes"
+    ],
+    "format": "md",
+    "version": "1.6",
+    "date": "2025-06-18",
+    "file": "16-kurumsal-telefon.md"
+  },
+  {
+    "id": "bt-yazilim",
+    "title": "Yazılım ve Lisans Talep Prosedürü",
+    "department": "BT",
+    "access": [
+      "herkes"
+    ],
+    "format": "docx",
+    "version": "2.0",
+    "date": "2025-11-03",
+    "file": "17-yazilim-ve-lisans.docx"
+  },
+  {
+    "id": "bt-hesap",
+    "title": "Kullanıcı Hesabı ve Erişim Yetkisi Prosedürü",
+    "department": "BT",
+    "access": [
+      "herkes"
+    ],
+    "format": "pdf",
+    "version": "1.9",
+    "date": "2025-09-22",
+    "file": "18-hesap-ve-erisim.pdf"
+  },
+  {
+    "id": "bt-pos",
+    "title": "Mağaza Kasa (POS) ve El Terminali Arıza Talimatı",
+    "department": "BT",
+    "access": [
+      "herkes"
+    ],
+    "format": "md",
+    "version": "1.2",
+    "date": "2025-12-19",
+    "file": "19-magaza-kasa-ariza.md"
+  },
+  {
+    "id": "bg-veri",
+    "title": "Bilgi Güvenliği ve Veri Sınıflandırma Politikası",
+    "department": "Bilgi Güvenliği",
+    "access": [
+      "herkes"
+    ],
+    "format": "pdf",
+    "version": "2.0",
+    "date": "2026-01-28",
+    "file": "20-veri-siniflandirma.pdf"
+  },
+  {
+    "id": "sa-tedarikci",
+    "title": "Tedarikçi Kayıt ve Değerlendirme Prosedürü",
+    "department": "Satın Alma",
+    "access": [
+      "herkes"
+    ],
+    "format": "docx",
+    "version": "1.7",
+    "date": "2025-04-09",
+    "file": "21-tedarikci-kayit.docx"
+  },
+  {
+    "id": "fn-kart",
+    "title": "Kurumsal Kart ve İş Avansı Prosedürü",
+    "department": "Finans",
+    "access": [
+      "herkes"
+    ],
+    "format": "md",
+    "version": "2.1",
+    "date": "2025-08-27",
+    "file": "22-kurumsal-kart-ve-is-avansi.md"
+  },
+  {
+    "id": "pr-magaza-iade",
+    "title": "Mağaza İçi Değişim ve İade Talimatı",
+    "department": "Perakende",
+    "access": [
+      "herkes"
+    ],
+    "format": "docx",
+    "version": "2.4",
+    "date": "2026-02-20",
+    "file": "23-magaza-ici-iade.docx"
+  },
+  {
+    "id": "dt-numune",
+    "title": "İhracat Numune ve Fuar Gönderimi Talimatı",
+    "department": "Dış Ticaret",
+    "access": [
+      "dis-ticaret",
+      "yonetim"
+    ],
+    "format": "pdf",
+    "version": "1.1",
+    "date": "2025-07-15",
+    "file": "24-numune-ve-fuar-gonderimi.pdf"
   }
 ]

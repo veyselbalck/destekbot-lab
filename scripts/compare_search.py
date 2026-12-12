@@ -6,6 +6,7 @@ Her soru için tek embedding çağrısı yapılır (üç mod aynı vektörü kul
 """
 
 import sys
+import time
 from pathlib import Path
 
 import psycopg
@@ -17,6 +18,7 @@ from destekbot.llm import get_provider
 from destekbot.rag.retriever import MODES, search
 
 QUESTIONS = Path(__file__).resolve().parent.parent / "data" / "eval" / "questions.json"
+PAUSE_SECONDS = 0.7  # Gemini ücretsiz katman: dakikada 100 embedding isteği
 
 
 class CachedEmbed:
@@ -29,6 +31,7 @@ class CachedEmbed:
     def embed(self, texts: list[str]) -> list[list[float]]:
         for t in texts:
             if t not in self.cache:
+                time.sleep(PAUSE_SECONDS)
                 self.cache[t] = self.llm.embed([t])[0]
         return [self.cache[t] for t in texts]
 

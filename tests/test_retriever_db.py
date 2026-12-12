@@ -13,9 +13,11 @@ from pgvector.psycopg import register_vector
 from destekbot.config import Settings
 from destekbot.ingest.pipeline import apply_schema, ingest
 from destekbot.rag.retriever import search
+from destekbot.sources import load_sources
 from fakes import FakeLLM
 
 DOCS = Path(__file__).resolve().parent.parent / "data" / "documents"
+SOURCES = DOCS.parent / "sources"
 QUESTION = "maaş kademeleri L3 kıdemli uzman bandı"
 
 
@@ -44,7 +46,8 @@ def test_no_roles_means_only_herkes_documents(conn):
     # k büyük: veritabanındaki TÜM parçalar aday, filtre dışında hiçbir şey eleme yapmasın
     hits = search(conn, FakeLLM(), QUESTION, k=100)
     assert hits and "ik-maas" not in _docs(hits)
-    assert _docs(hits) <= {"ik-izin", "ik-uzaktan", "bt-laptop", "bt-vpn", "sa-limitler"}
+    public = {d.id for d in load_sources(SOURCES) if d.access == ["herkes"]}
+    assert _docs(hits) <= public
 
 
 def test_ik_role_sees_ik_documents(conn):
@@ -75,5 +78,5 @@ def test_keyword_search_modes_respect_the_role_filter(conn, mode):
 
 
 def test_bm25_finds_the_section_by_its_words(conn):
-    top = search(conn, FakeLLM(), "babalık izni", k=1, mode="bm25")[0]
+    top = search(conn, FakeLLM(), "evlilik vefat", k=1, mode="bm25")[0]
     assert top.document_id == "ik-izin" and top.section.startswith("5.")

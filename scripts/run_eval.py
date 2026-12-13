@@ -56,6 +56,8 @@ def main() -> None:
     ap.add_argument("--k", type=int, default=K, help="modele giden parça sayısı")
     ap.add_argument("--rerank", type=int, help="yeniden sıralanacak aday sayısı (verilmezse kapalı)")
     args = ap.parse_args()
+    if args.k < 1 or (args.rerank is not None and args.rerank < K):
+        ap.error(f"--k en az 1, --rerank en az {K} olmalı (arama derinliği {K})")
 
     settings = Settings()
     llm = get_provider(settings)

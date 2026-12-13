@@ -83,7 +83,10 @@ def main() -> None:
     timed: dict[str, TimedReranker] = {}
     if args.rerank:
         model = CrossEncoderReranker.load(settings.rerank_model, settings.rerank_cache_dir or None)
-        for n in [int(x) for x in args.rerank.split(",")]:
+        counts = [int(x) for x in args.rerank.split(",")]
+        if min(counts) < K:
+            ap.error(f"--rerank aday sayısı en az {K} olmalı")
+        for n in counts:
             name = f"rr{n}"
             timed[name] = TimedReranker(model)
             runs[name] = {"mode": "vector", "reranker": timed[name], "candidates": n}

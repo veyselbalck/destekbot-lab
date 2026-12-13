@@ -9,6 +9,7 @@
 
 import json
 import logging
+import re
 import time
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -76,7 +77,7 @@ def rank_of(q: Question, hits: list[Hit]) -> int | None:
 
 
 def facts_present(text: str, must_contain: list[str], must_not_contain: Sequence[str] = ()) -> bool:
-    low = text.lower()
+    low = re.sub(r"\[\d+\]", "", text).lower()  # "[3]" atıf numarasıdır, "3" bilgisi değil
     return all(m.lower() in low for m in must_contain) and not any(
         m.lower() in low for m in must_not_contain
     )
@@ -85,12 +86,15 @@ def facts_present(text: str, must_contain: list[str], must_not_contain: Sequence
 def evaluate_one(
     conn: psycopg.Connection, llm: LLMProvider, q: Question, k: int = K, **search_options
 ) -> Result:
-    """k: modele giden parça sayısı. search_options: search()'e aynen geçer (örn. reranker)."""
+    """k: modele giden parça sayısı. search_options: search()'e aynen geçer (örn. reranker).
+
+    Arama en az K derinlikte yapılır ki k küçükken de hit@5 ve MRR aynı anlama gelsin.
+    """
     res = Result(q)
     try:
-        hits = search(conn, llm, q.question, k=k, roles=q.roles, **search_options)
+        hits = search(conn, llm, q.question, k=max(k, K), roles=q.roles, **search_options)
         res.rank = rank_of(q, hits) if q.doc else None
-        ans = answer(llm, q.question, hits)
+        ans = answer(llm, q.question, hits[:k])
     except LLMError as exc:
         res.error = type(exc).__name__
         return res

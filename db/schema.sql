@@ -26,9 +26,6 @@ CREATE TABLE IF NOT EXISTS chunks (
     UNIQUE (document_id, chunk_index)
 );
 
--- Belgenin kimi/neyi kapsadığını söyleyen cümle (yüklemede model üretir). ALTER: eski tabloya da eklensin.
-ALTER TABLE documents ADD COLUMN IF NOT EXISTS scope text NOT NULL DEFAULT '';
-
 -- Yaklaşık en-yakın-komşu araması (kosinüs benzerliği)
 CREATE INDEX IF NOT EXISTS chunks_embedding_idx
     ON chunks USING hnsw (embedding vector_cosine_ops);

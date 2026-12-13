@@ -24,7 +24,7 @@ CANDIDATES = 20  # hibritte her aramanın ilk kaç sonucu birleştirmeye girer
 # <=> pgvector'ün kosinüs uzaklığı operatörü; 1 - uzaklık = benzerlik (1'e yakın = çok benzer).
 _SQL = """
 SELECT c.document_id, d.title, c.section, c.content, 1 - (c.embedding <=> %(q)s) AS similarity,
-       d.version, d.doc_date, d.scope
+       d.version, d.doc_date
 FROM chunks c
 JOIN documents d ON d.id = c.document_id
 WHERE c.access && %(roles)s::text[]
@@ -41,7 +41,6 @@ class Hit:
     similarity: float
     version: str = ""  # çelişkili belgelerde hangisinin yeni olduğunu modele söylemek için
     doc_date: date | None = None
-    scope: str = ""  # belgenin kapsam cümlesi: parça tek başına bağlamsız kalmasın
 
 
 def search(

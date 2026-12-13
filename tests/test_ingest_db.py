@@ -14,7 +14,6 @@ from pgvector.psycopg import register_vector
 
 from destekbot.config import Settings
 from destekbot.ingest.pipeline import apply_schema, ingest
-from destekbot.rag.retriever import search
 from fakes import FakeLLM
 
 DOCS = Path(__file__).resolve().parent.parent / "data" / "documents"
@@ -86,15 +85,3 @@ def test_embedding_turu_degisince_belgeler_yeniden_islenir(conn):
     stats = ingest(conn, llm, DOCS)
     assert stats.updated == COUNT and stats.skipped == 0
     assert set(llm.kinds) == {"document"}
-
-
-def test_her_belge_icin_bir_kez_kapsam_uretilir_ve_saklanir(conn):
-    llm = FakeLLM()
-    llm.reply = "Yalnızca deneme kapsamı."
-    ingest(conn, llm, DOCS)
-    assert len(llm.chat_calls) == COUNT
-    assert not any("deneme kapsamı" in t for t in llm.texts)  # arama metnine girmez, yalnızca cevapta
-    assert search(conn, llm, "izin", k=1)[0].scope == "Yalnızca deneme kapsamı."
-
-    ingest(conn, llm, DOCS)  # değişmeyen belge için model yeniden çağrılmaz
-    assert len(llm.chat_calls) == COUNT

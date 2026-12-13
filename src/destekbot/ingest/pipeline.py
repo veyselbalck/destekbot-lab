@@ -2,7 +2,6 @@
 
 Tekrar çalıştırmaya dayanıklıdır (idempotent):
 - Değişmeyen belge atlanır (içerik + meta veri + embedding modeli özeti aynıysa).
-- Yeni ya da değişen belge için model bir kez çağrılıp kapsam cümlesi üretilir (bkz. scope.py).
 - Değişen belgenin eski parçaları silinir, yenileri tek işlemde (transaction) yazılır.
 - Manifest'ten kalkan belge veritabanından da silinir.
 """
@@ -17,7 +16,6 @@ from pgvector import Vector
 
 from destekbot.ingest.chunker import split_text
 from destekbot.ingest.readers import read_document
-from destekbot.ingest.scope import SCOPE_VERSION, describe_scope
 from destekbot.llm.base import LLMProvider
 
 SCHEMA_FILE = Path(__file__).resolve().parents[3] / "db" / "schema.sql"
@@ -45,7 +43,6 @@ def _content_hash(path: Path, entry: dict, llm: LLMProvider) -> str:
     h.update(f"{llm.name}:{llm.embed_model}:{llm.embed_dim}".encode())
     if llm.document_task:  # boşsa özet eskisiyle aynı kalır, gereksiz yeniden yükleme olmaz
         h.update(f":{llm.document_task}".encode())
-    h.update(SCOPE_VERSION.encode())
     return h.hexdigest()
 
 
@@ -62,9 +59,11 @@ def ingest(conn: psycopg.Connection, llm: LLMProvider, documents_dir: Path) -> S
             stats.skipped += 1
             continue
 
-        sections = read_document(path, entry["format"])
-        scope = describe_scope(llm, entry["title"], sections)
-        pieces = [(s.title, part) for s in sections for part in split_text(s.text)]
+        pieces = [
+            (section.title, part)
+            for section in read_document(path, entry["format"])
+            for part in split_text(section.text)
+        ]
         # Belge ve bölüm adını metne ekleriz: "VPN > Şifre kuralları" gibi bağlam aramayı iyileştirir.
         texts = [f"{entry['title']} > {title}\n{text}" for title, text in pieces]
         vectors = llm.embed(texts, kind="document")
@@ -73,11 +72,11 @@ def ingest(conn: psycopg.Connection, llm: LLMProvider, documents_dir: Path) -> S
             conn.execute("DELETE FROM documents WHERE id = %s", (entry["id"],))  # chunks da gider
             conn.execute(
                 """INSERT INTO documents
-                   (id, title, department, access, version, doc_date, source_file, content_hash, scope)
-                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+                   (id, title, department, access, version, doc_date, source_file, content_hash)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s)""",
                 (
                     entry["id"], entry["title"], entry["department"], entry["access"],
-                    entry["version"], entry["date"], entry["file"], digest, scope,
+                    entry["version"], entry["date"], entry["file"], digest,
                 ),
             )
             with conn.cursor() as cur:

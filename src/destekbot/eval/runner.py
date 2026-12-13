@@ -82,10 +82,13 @@ def facts_present(text: str, must_contain: list[str], must_not_contain: Sequence
     )
 
 
-def evaluate_one(conn: psycopg.Connection, llm: LLMProvider, q: Question) -> Result:
+def evaluate_one(
+    conn: psycopg.Connection, llm: LLMProvider, q: Question, k: int = K, **search_options
+) -> Result:
+    """k: modele giden parça sayısı. search_options: search()'e aynen geçer (örn. reranker)."""
     res = Result(q)
     try:
-        hits = search(conn, llm, q.question, k=K, roles=q.roles)
+        hits = search(conn, llm, q.question, k=k, roles=q.roles, **search_options)
         res.rank = rank_of(q, hits) if q.doc else None
         ans = answer(llm, q.question, hits)
     except LLMError as exc:
@@ -137,12 +140,17 @@ def summarize(results: list[Result]) -> dict:
 
 
 def evaluate(
-    conn: psycopg.Connection, llm: LLMProvider, questions: list[Question], pause: float = 0.0
+    conn: psycopg.Connection,
+    llm: LLMProvider,
+    questions: list[Question],
+    pause: float = 0.0,
+    k: int = K,
+    **search_options,
 ) -> list[Result]:
     """pause: sorular arası bekleme (sn). Sağlayıcının dakikalık istek sınırına takılmamak için."""
     results = []
     for i, q in enumerate(questions):
         if i and pause:
             time.sleep(pause)
-        results.append(evaluate_one(conn, llm, q))
+        results.append(evaluate_one(conn, llm, q, k=k, **search_options))
     return results

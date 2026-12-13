@@ -120,3 +120,17 @@ def test_question_file_is_valid_and_ids_unique():
     assert len(qs) == len({x.id for x in qs}) >= 20
     for x in qs:
         assert (x.doc is None) == (x.section is None) == (not x.must_contain)
+
+
+def test_evaluate_passes_chunk_count_and_search_options_to_search(monkeypatch):
+    from destekbot.eval import runner
+
+    seen = {}
+
+    def fake_search(conn, llm, question, k=5, roles=(), **options):
+        seen.update(k=k, **options)
+        return []
+
+    monkeypatch.setattr(runner, "search", fake_search)
+    runner.evaluate(None, FakeLLM(), [q()], k=3, reranker="R", candidates=5)
+    assert seen == {"k": 3, "reranker": "R", "candidates": 5}

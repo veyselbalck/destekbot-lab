@@ -4,6 +4,8 @@
 Çalıştır:  python scripts/run_eval.py
 Kararsızlık ölçümü:  python scripts/run_eval.py --only q09,q18 --repeat 5
            (aynı soru birkaç kez sorulur; model her seferinde aynı cevabı vermeyebilir)
+Modele giden parça sayısı ve yeniden sıralama:  python scripts/run_eval.py --k 3 --rerank 5
+           (--rerank 5: vektörün ilk 5 adayı yeniden puanlanır, en iyi k tanesi modele gider)
 Rapor:     eval-reports/<zaman>.json (git'e girmez)
 """
 
@@ -18,8 +20,9 @@ import psycopg
 from pgvector.psycopg import register_vector
 
 from destekbot.config import Settings
-from destekbot.eval.runner import evaluate, load_questions, summarize
+from destekbot.eval.runner import K, evaluate, load_questions, summarize
 from destekbot.llm import get_provider
+from destekbot.rag.reranker import CrossEncoderReranker
 
 ROOT = Path(__file__).resolve().parent.parent
 QUESTIONS = ROOT / "data" / "eval" / "questions.json"
@@ -50,6 +53,8 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", help="virgülle ayrılmış soru kimlikleri, örn. q09,q18")
     ap.add_argument("--repeat", type=int, default=1, help="her soruyu kaç kez sor")
+    ap.add_argument("--k", type=int, default=K, help="modele giden parça sayısı")
+    ap.add_argument("--rerank", type=int, help="yeniden sıralanacak aday sayısı (verilmezse kapalı)")
     args = ap.parse_args()
 
     settings = Settings()
@@ -60,9 +65,16 @@ def main() -> None:
         questions = [q for q in questions if q.id in wanted]
     questions = [q for q in questions for _ in range(args.repeat)]  # q09,q09,q09,q18,q18,...
 
+    options = {}
+    if args.rerank:
+        options["reranker"] = CrossEncoderReranker.load(
+            settings.rerank_model, settings.rerank_cache_dir or None
+        )
+        options["candidates"] = args.rerank
+
     with psycopg.connect(settings.database_url) as conn:
         register_vector(conn)
-        results = evaluate(conn, llm, questions, pause=PAUSE_SECONDS)
+        results = evaluate(conn, llm, questions, pause=PAUSE_SECONDS, k=args.k, **options)
 
     if args.repeat > 1:
         print_repeat_summary(results, args.repeat)
@@ -87,6 +99,9 @@ def main() -> None:
         print(line)
 
     s = summarize(results)
+    s["config"] = {"k": args.k, "rerank_candidates": args.rerank}
+    print(f"\nAyar: modele {args.k} parça, yeniden sıralama "
+          f"{f'{args.rerank} aday' if args.rerank else 'kapalı'}")
     print(f"\nModel: {llm.name} / {getattr(llm, '_chat_model', '?')} | Soru: {s['questions']} "
           f"(cevaplanabilir {s['answerable']}, cevapsız {s['unanswerable']})")
     print(f"Arama   hit@1 {pct(s['hit@1'])} | hit@3 {pct(s['hit@3'])} | hit@5 {pct(s['hit@5'])} "

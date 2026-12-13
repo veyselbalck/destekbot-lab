@@ -41,6 +41,8 @@ def _content_hash(path: Path, entry: dict, llm: LLMProvider) -> str:
     h.update(json.dumps(entry, sort_keys=True, ensure_ascii=False).encode("utf-8"))
     # Embedding modeli ya da boyutu değişirse eski vektörler geçersizdir: yeniden işle.
     h.update(f"{llm.name}:{llm.embed_model}:{llm.embed_dim}".encode())
+    if llm.document_task:  # boşsa özet eskisiyle aynı kalır, gereksiz yeniden yükleme olmaz
+        h.update(f":{llm.document_task}".encode())
     return h.hexdigest()
 
 
@@ -63,7 +65,8 @@ def ingest(conn: psycopg.Connection, llm: LLMProvider, documents_dir: Path) -> S
             for part in split_text(section.text)
         ]
         # Belge ve bölüm adını metne ekleriz: "VPN > Şifre kuralları" gibi bağlam aramayı iyileştirir.
-        vectors = llm.embed([f"{entry['title']} > {title}\n{text}" for title, text in pieces])
+        texts = [f"{entry['title']} > {title}\n{text}" for title, text in pieces]
+        vectors = llm.embed(texts, kind="document")
 
         with conn.transaction():
             conn.execute("DELETE FROM documents WHERE id = %s", (entry["id"],))  # chunks da gider

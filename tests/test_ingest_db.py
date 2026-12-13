@@ -17,6 +17,7 @@ from destekbot.ingest.pipeline import apply_schema, ingest
 from fakes import FakeLLM
 
 DOCS = Path(__file__).resolve().parent.parent / "data" / "documents"
+COUNT = len(json.loads((DOCS / "manifest.json").read_text(encoding="utf-8")))
 
 
 @pytest.fixture
@@ -42,12 +43,12 @@ def _count(conn, table):
 def test_ilk_yukleme_ve_tekrar_calistirma(conn):
     llm = FakeLLM()
     first = ingest(conn, llm, DOCS)
-    assert first.added == 10 and first.skipped == 0
+    assert first.added == COUNT and first.skipped == 0
     chunks = _count(conn, "chunks")
-    assert chunks == first.chunks > 10
+    assert chunks == first.chunks > COUNT
 
     second = ingest(conn, llm, DOCS)  # aynı belgeler: hiçbir şey değişmemeli
-    assert second.skipped == 10 and second.added == 0 and second.chunks == 0
+    assert second.skipped == COUNT and second.added == 0 and second.chunks == 0
     assert _count(conn, "chunks") == chunks  # kopya yok
 
 
@@ -69,9 +70,18 @@ def test_degisen_belge_yeniden_islenir_ve_kalkan_silinir(conn, tmp_path):
     (work / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
 
     stats = ingest(conn, llm, work)
-    assert stats.updated == 1 and stats.removed == 1 and stats.skipped == 8
-    assert _count(conn, "documents") == 9
+    assert stats.updated == 1 and stats.removed == 1 and stats.skipped == COUNT - 2
+    assert _count(conn, "documents") == COUNT - 1
     assert conn.execute("SELECT count(*) FROM chunks WHERE document_id = %s", (removed_id,)).fetchone()[0] == 0
     assert conn.execute(
         "SELECT DISTINCT access FROM chunks WHERE document_id = %s", (manifest[0]["id"],)
     ).fetchall() == [(["ik"],)]
+
+
+def test_embedding_turu_degisince_belgeler_yeniden_islenir(conn):
+    ingest(conn, FakeLLM(), DOCS)
+    llm = FakeLLM()
+    llm.document_task = "RETRIEVAL_DOCUMENT"  # vektörler artık farklı üretiliyor
+    stats = ingest(conn, llm, DOCS)
+    assert stats.updated == COUNT and stats.skipped == 0
+    assert set(llm.kinds) == {"document"}

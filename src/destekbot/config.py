@@ -21,6 +21,10 @@ class Settings(BaseSettings):
     # Bir LLM çağrısının tüm denemeler dahil toplam süre sınırı (sn).
     llm_max_total_seconds: float = 60.0
 
+    # Yeniden sıralama modeli (yerelde çalışır) ve indirileceği klasör (boşsa kütüphane varsayılanı)
+    rerank_model: str = "BAAI/bge-reranker-v2-m3"
+    rerank_cache_dir: str = ""
+
     gemini_api_key: str = ""
     gemini_chat_model: str = "gemini-3.5-flash-lite"
     gemini_embed_model: str = "gemini-embedding-001"

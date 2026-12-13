@@ -120,3 +120,35 @@ def test_question_file_is_valid_and_ids_unique():
     assert len(qs) == len({x.id for x in qs}) >= 20
     for x in qs:
         assert (x.doc is None) == (x.section is None) == (not x.must_contain)
+
+
+def test_evaluate_passes_search_options_to_search(monkeypatch):
+    from destekbot.eval import runner
+
+    seen = {}
+
+    def fake_search(conn, llm, question, k=5, roles=(), **options):
+        seen.update(k=k, **options)
+        return []
+
+    monkeypatch.setattr(runner, "search", fake_search)
+    runner.evaluate(None, FakeLLM(), [q()], k=3, reranker="R", candidates=5)
+    assert seen == {"k": 5, "reranker": "R", "candidates": 5}  # arama derinliği en az 5
+
+
+def test_facts_present_ignores_citation_numbers():
+    assert not facts_present("Şirket %5 eşleştirir [3].", ["3"])  # "3" yalnızca atıfta
+    assert facts_present("Şirket %3 eşleştirir [1].", ["3"])
+
+
+def test_model_gets_only_k_chunks_but_rank_is_measured_to_five(monkeypatch):
+    from destekbot.eval import runner
+
+    hits = [hit("bt-vpn", "1."), hit("bt-vpn", "2."), hit("bt-vpn", "3."), hit("ik-izin", "2. X")]
+    monkeypatch.setattr(runner, "search", lambda conn, llm, question, k=5, roles=(): hits[:k])
+    llm = FakeLLM()
+    llm.reply = "14 [1]."
+    r = evaluate_one(None, llm, q(), k=3)
+    assert r.rank == 4  # sıra ilk 5'te aranır: hit@5 gerçekten hit@5 kalır
+    prompt = llm.chat_calls[0][-1].content
+    assert "[3]" in prompt and "[4]" not in prompt  # modele yalnızca 3 parça gitti

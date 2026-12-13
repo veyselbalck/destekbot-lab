@@ -9,6 +9,7 @@
 
 import json
 import logging
+import re
 import time
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -76,18 +77,24 @@ def rank_of(q: Question, hits: list[Hit]) -> int | None:
 
 
 def facts_present(text: str, must_contain: list[str], must_not_contain: Sequence[str] = ()) -> bool:
-    low = text.lower()
+    low = re.sub(r"\[\d+\]", "", text).lower()  # "[3]" atıf numarasıdır, "3" bilgisi değil
     return all(m.lower() in low for m in must_contain) and not any(
         m.lower() in low for m in must_not_contain
     )
 
 
-def evaluate_one(conn: psycopg.Connection, llm: LLMProvider, q: Question) -> Result:
+def evaluate_one(
+    conn: psycopg.Connection, llm: LLMProvider, q: Question, k: int = K, **search_options
+) -> Result:
+    """k: modele giden parça sayısı. search_options: search()'e aynen geçer (örn. reranker).
+
+    Arama en az K derinlikte yapılır ki k küçükken de hit@5 ve MRR aynı anlama gelsin.
+    """
     res = Result(q)
     try:
-        hits = search(conn, llm, q.question, k=K, roles=q.roles)
+        hits = search(conn, llm, q.question, k=max(k, K), roles=q.roles, **search_options)
         res.rank = rank_of(q, hits) if q.doc else None
-        ans = answer(llm, q.question, hits)
+        ans = answer(llm, q.question, hits[:k])
     except LLMError as exc:
         res.error = type(exc).__name__
         return res
@@ -137,12 +144,17 @@ def summarize(results: list[Result]) -> dict:
 
 
 def evaluate(
-    conn: psycopg.Connection, llm: LLMProvider, questions: list[Question], pause: float = 0.0
+    conn: psycopg.Connection,
+    llm: LLMProvider,
+    questions: list[Question],
+    pause: float = 0.0,
+    k: int = K,
+    **search_options,
 ) -> list[Result]:
     """pause: sorular arası bekleme (sn). Sağlayıcının dakikalık istek sınırına takılmamak için."""
     results = []
     for i, q in enumerate(questions):
         if i and pause:
             time.sleep(pause)
-        results.append(evaluate_one(conn, llm, q))
+        results.append(evaluate_one(conn, llm, q, k=k, **search_options))
     return results

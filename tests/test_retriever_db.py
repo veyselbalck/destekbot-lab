@@ -12,7 +12,7 @@ from pgvector.psycopg import register_vector
 
 from destekbot.config import Settings
 from destekbot.ingest.pipeline import apply_schema, ingest
-from destekbot.rag.retriever import search
+from destekbot.rag.retriever import CANDIDATES, search
 from destekbot.sources import load_sources
 from fakes import FakeLLM
 
@@ -80,3 +80,42 @@ def test_keyword_search_modes_respect_the_role_filter(conn, mode):
 def test_bm25_finds_the_section_by_its_words(conn):
     top = search(conn, FakeLLM(), "evlilik vefat", k=1, mode="bm25")[0]
     assert top.document_id == "ik-izin" and top.section.startswith("5.")
+
+
+class ReversingReranker:
+    """Sırayı ters çevirir: sonucun gerçekten reranker puanından geldiği görülsün."""
+
+    def __init__(self):
+        self.texts: list[str] = []
+
+    def score(self, question, texts):
+        self.texts = list(texts)
+        return [float(i) for i in range(len(texts))]
+
+
+def test_reranker_decides_the_order_of_the_first_candidates(conn):
+    candidates = search(conn, FakeLLM(), QUESTION, k=CANDIDATES)
+    hits = search(conn, FakeLLM(), QUESTION, k=5, reranker=ReversingReranker())
+    assert hits == candidates[::-1][:5]
+
+
+def test_reranker_reads_title_section_and_content(conn):
+    reranker = ReversingReranker()
+    search(conn, FakeLLM(), QUESTION, k=5, reranker=reranker)
+    first = search(conn, FakeLLM(), QUESTION, k=1)[0]
+    assert reranker.texts[0] == f"{first.title} > {first.section}\n{first.content}"
+
+
+def test_unauthorized_chunks_never_reach_the_reranker(conn):
+    salary = [h.content for h in search(conn, FakeLLM(), QUESTION, k=1000, roles=["ik"])
+              if h.document_id == "ik-maas"]
+    reranker = ReversingReranker()
+    search(conn, FakeLLM(), QUESTION, k=1000, reranker=reranker)  # k büyük: bütün adaylar gider
+    assert salary and reranker.texts
+    assert not any(s in t for s in salary for t in reranker.texts)
+
+
+def test_rerank_candidate_count_can_be_lowered(conn):
+    reranker = ReversingReranker()
+    search(conn, FakeLLM(), QUESTION, k=5, reranker=reranker, candidates=10)
+    assert len(reranker.texts) == 10

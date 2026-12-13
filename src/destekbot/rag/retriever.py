@@ -17,9 +17,10 @@ from pgvector import Vector
 from destekbot.llm.base import LLMProvider
 from destekbot.rag import bm25
 from destekbot.rag.fusion import rrf
+from destekbot.rag.reranker import Reranker
 
 MODES = ("vector", "bm25", "hybrid")
-CANDIDATES = 20  # hibritte her aramanın ilk kaç sonucu birleştirmeye girer
+CANDIDATES = 20  # hibritte birleştirmeye ve yeniden sıralamaya giren aday sayısı
 
 # <=> pgvector'ün kosinüs uzaklığı operatörü; 1 - uzaklık = benzerlik (1'e yakın = çok benzer).
 _SQL = """
@@ -50,25 +51,45 @@ def search(
     k: int = 5,
     roles: Sequence[str] = (),
     mode: str = "vector",
+    reranker: Reranker | None = None,
+    candidates: int = CANDIDATES,
 ) -> list[Hit]:
     """conn'a pgvector tipi tanıtılmış olmalı (register_vector).
 
     roles: kullanıcının rolleri. "herkes" belgeleri her zaman görünür, ayrıca yazmak gerekmez.
+    reranker verilirse seçilen modun ilk `candidates` adayı yeniden puanlanır, en iyi k döner
+    (az aday = daha hızlı, ama doğru parça aday listesine giremezse reranker onu kurtaramaz).
+    Adaylar yetki filtresinden SONRA gelir: reranker yetkisiz parçayı hiç görmez.
     Hit.similarity her modda vektör benzerliğidir, sıralama puanı değil.
     """
     if mode not in MODES:
         raise ValueError(f"bilinmeyen arama modu: {mode}")
     vec = Vector(llm.embed([question], kind="query")[0])
     allowed = sorted({"herkes", *roles})
-    params = {"q": vec, "k": k, "roles": allowed}
+    depth = k if reranker is None else max(candidates, k)
+    params = {"q": vec, "k": depth, "roles": allowed}
+    hits = _first_stage(conn, params, question, mode)
+    if reranker is None or not hits:
+        return hits
+    scores = reranker.score(question, [_text(h) for h in hits])
+    order = sorted(range(len(hits)), key=lambda i: -scores[i])  # eşit puanda ilk sıra korunur
+    return [hits[i] for i in order[:k]]
+
+
+def _text(h: Hit) -> str:
+    return f"{h.title} > {h.section}\n{h.content}"  # embedding ile aynı metin
+
+
+def _first_stage(conn: psycopg.Connection, params: dict, question: str, mode: str) -> list[Hit]:
+    """Seçilen moda göre ilk params["k"] parça."""
+    k = params["k"]
     if mode == "vector":
         return [Hit(*row) for row in conn.execute(_SQL + "LIMIT %(k)s", params).fetchall()]
 
     # Kelime araması yetkili parçaların tamamını görmeli; rol filtresi yine SQL'de uygulanır.
     # Liste vektör sırasıyla gelir, yani vektör sıralaması 0, 1, 2, ...
     hits = [Hit(*row) for row in conn.execute(_SQL, params).fetchall()]
-    texts = [f"{h.title} > {h.section}\n{h.content}" for h in hits]  # embedding ile aynı metin
-    keyword = [i for i, _ in bm25.rank(question, texts)]
+    keyword = [i for i, _ in bm25.rank(question, [_text(h) for h in hits])]
     if mode == "bm25":
         order = keyword
     else:
